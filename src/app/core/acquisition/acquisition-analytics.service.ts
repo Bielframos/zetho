@@ -1,6 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { Analytics, logEvent } from '@angular/fire/analytics';
 import { ContentIntent, ContentIntentService } from './content-intent.service';
+import type { SignUpMethod } from '../auth/oauth';
+
+const SIGN_UP_METHODS: readonly string[] = ['password', 'google', 'discord'];
 
 @Injectable({ providedIn: 'root' })
 export class AcquisitionAnalytics {
@@ -14,7 +17,7 @@ export class AcquisitionAnalytics {
       | 'first_game_saved'
       | 'sign_up',
     extra: {
-      method?: 'password';
+      method?: SignUpMethod;
       invite_status?: 'accepted' | 'none' | 'unknown';
       game_id?: string;
     } = {},
@@ -43,7 +46,13 @@ export class AcquisitionAnalytics {
         page_referrer: '',
       };
       if (event === 'sign_up')
-        logEvent(this.analytics, 'sign_up', { ...params, method: 'password' });
+        logEvent(this.analytics, 'sign_up', {
+          ...params,
+          // Only the documented methods leave the app; anything else is a password signup.
+          method: SIGN_UP_METHODS.includes(extra.method ?? '')
+            ? extra.method
+            : 'password',
+        });
       else logEvent(this.analytics, event, params);
     } catch {
       /* Analytics must never prevent a successful product action. */

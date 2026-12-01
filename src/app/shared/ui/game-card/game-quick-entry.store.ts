@@ -102,13 +102,25 @@ export class GameQuickEntryStore {
     return request;
   }
 
+  /** Atualiza o cache após uma escrita feita fora daqui (ex.: diário). */
+  remember(entry: ZEntryRow | null | undefined): void {
+    if (!entry || !this.eligible()) return;
+    const fingerprint = this.auth.profile()!.fingerprint;
+    if (entry.ownerFingerprint !== fingerprint || !entry.gameId) return;
+    this.set(this.key(fingerprint, entry.gameId), entry);
+  }
+
+  /**
+   * Grava um status (nunca desmarca: o mesmo status é devolvido sem escrita).
+   * Desejos valem também para jogos ainda não lançados.
+   */
   async save(
     game: GameRow | GameWithEntry,
     current: ZEntryRow | null,
-    status: QuickEntryStatus,
+    status: QuickEntryStatus | 'wishlist',
   ): Promise<ZEntryRow> {
     const fingerprint = this.viewer();
-    if (!isQuickEntryAvailable(game))
+    if (status !== 'wishlist' && !isQuickEntryAvailable(game))
       throw new Error('progress_not_available_for_unreleased_game');
     const key = this.key(fingerprint, game.$id);
     const pending = this.saves.get(key);

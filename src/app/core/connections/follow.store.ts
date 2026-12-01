@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { AuthStore } from '../auth/auth.store';
 import { ConnectionsService } from './connections.service';
 import { ConnectionRow } from './connections.types';
+import { BlocksStore } from '../safety/blocks.store';
 
 export interface FollowState {
   known: boolean;
@@ -17,6 +18,7 @@ const INITIAL: FollowState = { known: false, connection: null, pending: null, er
 export class FollowStore {
   private auth = inject(AuthStore);
   private connections = inject(ConnectionsService);
+  private blocks = inject(BlocksStore);
   private states = signal<Record<string, FollowState>>({});
   private generations = new Map<string, number>();
   private session: unknown;
@@ -29,6 +31,26 @@ export class FollowStore {
       const owner = this.ownerId();
       untracked(() => this.syncSession(session, owner));
     });
+    // Bloquear desfaz o seguir no servidor; o estado em cache deixa de valer.
+    effect(() => {
+      const blocked = this.blocks.blockedIds();
+      untracked(() => this.forgetTargets(blocked));
+    });
+  }
+
+  private forgetTargets(targets: ReadonlySet<string>) {
+    if (!targets.size) return;
+    const owner = this.ownerId();
+    const stale = Object.keys(this.states()).filter((key) => {
+      const [keyOwner, target] = JSON.parse(key) as [string, string];
+      return keyOwner === owner && targets.has(target);
+    });
+    if (!stale.length) return;
+    this.states.update((states) => {
+      const next = { ...states };
+      for (const key of stale) { delete next[key]; this.generations.set(key, (this.generations.get(key) ?? 0) + 1); }
+      return next;
+    });
   }
 
   private syncSession(session = this.auth.user(), owner = this.ownerId()) {
@@ -39,7 +61,8 @@ export class FollowStore {
   }
   private key(target: string) { return JSON.stringify([this.ownerId(), target]); }
   state(target: string): FollowState { return this.states()[this.key(target)] ?? INITIAL; }
-  canFollow(target: string) { return !!this.ownerId() && !!target && target !== this.ownerId(); }
+  /** Perfil bloqueado por você não mostra seguir: o bloqueio desfaz o vínculo. */
+  canFollow(target: string) { return !!this.ownerId() && !!target && target !== this.ownerId() && !this.blocks.isBlocked(target); }
   private update(key: string, value: Partial<FollowState>) {
     this.states.update(states => ({ ...states, [key]: { ...(states[key] ?? INITIAL), ...value } }));
   }

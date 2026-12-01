@@ -8,6 +8,12 @@ import {
   InAppNotificationStore,
 } from './in-app-notification.store';
 import { NotificationStore } from './notification.store';
+import {
+  isSafeInternalUrl,
+  linkedNotificationCopy,
+} from './notification-kinds';
+import { AuthStore } from '../../auth/auth.store';
+import { achievementsLink } from '../../achievements/badge-celebration';
 
 @Component({
   selector: 'app-notifications-sheet',
@@ -24,9 +30,17 @@ import { NotificationStore } from './notification.store';
           ? 'h-full w-14 border-b border-l bg-gray-1/50 backdrop-blur-lg'
           : variant() === 'menu'
             ? 'w-full justify-start gap-3 rounded-lg px-3 py-3 text-sm'
-            : 'h-12 w-12 rounded-full border bg-gray-1/95 shadow-lg backdrop-blur'
+            : variant() === 'nav'
+              ? 'h-11 w-full rounded-lg'
+              : 'h-12 w-12 rounded-full border bg-gray-1/95 shadow-lg backdrop-blur'
       "
-      aria-label="Notificações"
+      [class.bg-gray-3]="variant() === 'nav' && isOpen()"
+      [class.text-gray-12]="variant() === 'nav' && isOpen()"
+      [attr.aria-label]="
+        store.unreadCount() > 0
+          ? 'Notificações, ' + store.unreadCount() + ' não lidas'
+          : 'Notificações'
+      "
       [attr.aria-expanded]="isOpen()"
     >
       <i class="ph ph-bell text-xl"></i>
@@ -35,7 +49,11 @@ import { NotificationStore } from './notification.store';
       }
       @if (store.unreadCount() > 0) {
         <span
-          class="absolute right-2 top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-blue-9 px-1 text-[10px] font-semibold leading-none text-white"
+          class="absolute top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-blue-9 px-1 text-[10px] font-semibold leading-none text-white"
+          [class.right-2]="variant() !== 'nav'"
+          [class.left-1/2]="variant() === 'nav'"
+          [class.ml-1]="variant() === 'nav'"
+          aria-hidden="true"
         >
           {{ store.unreadCount() }}
         </span>
@@ -87,6 +105,16 @@ import { NotificationStore } from './notification.store';
           }
           <button
             type="button"
+            (click)="openPreferences()"
+            class="ui-ghost-btn"
+            data-size="icon"
+            aria-label="Preferências de notificação"
+            title="Preferências de notificação"
+          >
+            <i class="ph ph-gear-six"></i>
+          </button>
+          <button
+            type="button"
             (click)="closeSheet()"
             class="ui-ghost-btn"
             data-size="icon"
@@ -112,6 +140,20 @@ import { NotificationStore } from './notification.store';
                   alt=""
                   class="h-10 w-10 shrink-0 rounded-full bg-gray-3 object-cover"
                 />
+              } @else if (notif.type === 'badge_unlocked') {
+                <div
+                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-blue-7 bg-blue-3 text-blue-11"
+                  aria-hidden="true"
+                >
+                  <i class="ph-fill ph-medal"></i>
+                </div>
+              } @else if (linkedCopy(notif.type, notif.actorCount); as kind) {
+                <div
+                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-6 bg-gray-3 text-blue-11"
+                  aria-hidden="true"
+                >
+                  <i class="ph {{ kind.icon }}"></i>
+                </div>
               } @else {
                 <div
                   class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-9 text-white"
@@ -218,6 +260,30 @@ import { NotificationStore } from './notification.store';
                       Ver discussão
                     </button>
                   }
+
+                  @if (notif.type === 'badge_unlocked') {
+                    <button
+                      type="button"
+                      (click)="onViewAchievements(notif)"
+                      class="ui-ghost-btn"
+                      data-size="sm"
+                    >
+                      <i class="ph ph-arrow-right"></i>
+                      Ver conquistas
+                    </button>
+                  }
+
+                  @if (targetLink(notif); as link) {
+                    <button
+                      type="button"
+                      (click)="onOpenTarget(notif)"
+                      class="ui-ghost-btn"
+                      data-size="sm"
+                    >
+                      <i class="ph ph-arrow-right"></i>
+                      {{ link.label }}
+                    </button>
+                  }
                 </div>
               </div>
 
@@ -250,8 +316,10 @@ export class NotificationsSheetComponent {
   store = inject(InAppNotificationStore);
   private toastStore = inject(NotificationStore);
   private router = inject(Router);
+  private authStore = inject(AuthStore);
 
-  variant = input<'appShell' | 'floating' | 'menu'>('floating');
+  /** `nav`: botão da barra inferior mobile (área de toque de 44px). */
+  variant = input<'appShell' | 'floating' | 'menu' | 'nav'>('floating');
   isOpen = signal(false);
   processingIds = signal(new Set<string>());
 
@@ -267,6 +335,11 @@ export class NotificationsSheetComponent {
 
   closeSheet() {
     this.isOpen.set(false);
+  }
+
+  openPreferences() {
+    this.closeSheet();
+    void this.router.navigate(['/minha-conta'], { queryParams: { aba: 'notificacoes' } });
   }
 
   async onConfirm(notif: InAppNotification) {
@@ -333,6 +406,34 @@ export class NotificationsSheetComponent {
 
     const id = notif.id || notif.$id || '';
     void this.store.markAsRead(id);
+    this.closeSheet();
+    void this.router.navigateByUrl(notif.targetUrl);
+  }
+
+  onViewAchievements(notif: InAppNotification) {
+    const gamertag = this.authStore.profile()?.gamertag;
+    if (notif.type !== 'badge_unlocked' || !gamertag) return;
+
+    const id = notif.id || notif.$id || '';
+    if (!notif.read) void this.store.markAsRead(id).catch(() => undefined);
+    this.closeSheet();
+    void this.router.navigate(achievementsLink(gamertag), {
+      queryParams: notif.entityId ? { insignia: notif.entityId } : {},
+    });
+  }
+
+  readonly linkedCopy = linkedNotificationCopy;
+
+  /** Destino dos avisos sociais e de lançamento, só se for caminho interno. */
+  targetLink(notif: InAppNotification) {
+    if (!isSafeInternalUrl(notif.targetUrl)) return null;
+    return linkedNotificationCopy(notif.type, notif.actorCount);
+  }
+
+  onOpenTarget(notif: InAppNotification) {
+    if (!this.targetLink(notif) || !notif.targetUrl) return;
+    const id = notif.id || notif.$id || '';
+    if (!notif.read) void this.store.markAsRead(id).catch(() => undefined);
     this.closeSheet();
     void this.router.navigateByUrl(notif.targetUrl);
   }

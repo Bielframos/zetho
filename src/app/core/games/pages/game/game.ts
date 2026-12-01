@@ -29,6 +29,7 @@ import { UiTab, UiTabs, UiTabSwipe } from '../../../../shared/ui/tabs';
 import { UiShareModal } from '../../../share/share-modal';
 import { ShareCardData } from '../../../share/share.types';
 import { RatingsService } from '../../../ratings/ratings.service';
+import { GameSessionsComponent } from '../../../gameplay-sessions/components/game-sessions/game-sessions';
 
 type GameTab =
   | 'briefing'
@@ -36,6 +37,7 @@ type GameTab =
   | 'playthrough'
   | 'reviews'
   | 'news'
+  | 'sessions'
   | 'midias'
   | 'similar';
 
@@ -59,6 +61,7 @@ type GameTab =
     UiTabs,
     UiTabSwipe,
     UiShareModal,
+    GameSessionsComponent,
   ],
   templateUrl: './game.html',
 })
@@ -114,6 +117,7 @@ export class GamePage {
         badge: this.controller.game()?.ratingCount ?? null,
       },
       { id: 'news', label: 'Notícias' },
+      { id: 'sessions', label: 'Jogatinas' },
     ];
     if (this.controller.medias().length > 0) {
       list.push({ id: 'midias', label: 'Mídias' });

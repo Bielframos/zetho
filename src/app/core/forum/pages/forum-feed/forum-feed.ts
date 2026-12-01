@@ -33,6 +33,12 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton';
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
 import { ForumService } from '../../forum.service';
+import {
+  checkForumContent,
+  FORUM_POST_MAX_LENGTH,
+  ForumLengthCounter,
+  forumPlainText,
+} from '../../forum-limits';
 import { ForumGameSummary, ForumPostItem, ForumSort } from '../../forum.types';
 
 const PAGE_SIZE = 12;
@@ -51,6 +57,7 @@ const PAGE_SIZE = 12;
     UiCombobox,
     UiLoading,
     UiSkeleton,
+    ForumLengthCounter,
   ],
   templateUrl: './forum-feed.html',
 })
@@ -121,21 +128,19 @@ export class ForumFeedPage implements OnDestroy {
     ]),
   );
 
-  readonly postPlainTextLength = computed(() =>
-    this.extractPlainTextLength(this.postContent()),
+  readonly postContentCheck = computed(() =>
+    checkForumContent(this.postContent(), FORUM_POST_MAX_LENGTH),
   );
 
   readonly canSubmitPost = computed(() => {
     const titleLen = this.postTitle().trim().length;
-    const textLen = this.postPlainTextLength();
     const hasGame = this.selectedPostGames().length > 0;
     return (
       !this.submittingPost() &&
       hasGame &&
       titleLen >= 3 &&
       titleLen <= 255 &&
-      textLen >= 3 &&
-      textLen <= 8000
+      this.postContentCheck().valid
     );
   });
 
@@ -278,7 +283,9 @@ export class ForumFeedPage implements OnDestroy {
         content,
       });
 
-      void this.zCoinsService.applyInput('engaged').catch(() => undefined);
+      void this.zCoinsService
+        .applyInput('engaged', created.$id)
+        .catch(() => undefined);
 
       const profile = this.authStore.profile();
       const gameSummary = this.searchedGamesById.get(selectedGame.id) ??
@@ -605,14 +612,6 @@ export class ForumFeedPage implements OnDestroy {
   }
 
   private extractPlainText(value: string): string {
-    return value
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  private extractPlainTextLength(value: string): number {
-    return this.extractPlainText(value).length;
+    return forumPlainText(value);
   }
 }

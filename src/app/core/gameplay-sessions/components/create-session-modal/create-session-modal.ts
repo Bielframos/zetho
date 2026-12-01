@@ -1,4 +1,13 @@
-import { Component, inject, model, output, signal } from '@angular/core';
+import {
+  Component,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UiModal } from '../../../../shared/ui/modal/modal';
@@ -10,12 +19,18 @@ import {
   UiComboboxSearch,
 } from '../../../../shared/ui/combobox/combobox';
 import { GameService } from '../../../games/games.service';
+import { ConnectionsService } from '../../../connections/connections.service';
 import { NotificationStore } from '../../../system/notifications/notification.store';
 import {
   CreateSessionDto,
   SessionPrivacy,
 } from '../../gameplay-sessions.types';
 import { GameplaySessionsService } from '../../gameplay-sessions.service';
+import {
+  checkVoiceUrl,
+  SESSION_PREDEFINED_TAGS,
+  toLocalDateTimeInput,
+} from '../../session-form.utils';
 
 @Component({
   selector: 'app-create-session-modal',
@@ -96,6 +111,29 @@ import { GameplaySessionsService } from '../../gameplay-sessions.service';
           ></textarea>
         </div>
 
+        <div>
+          <ui-input
+            label="Link do canal de voz (opcional)"
+            name="voiceUrl"
+            placeholder="https://discord.gg/..."
+            [(ngModel)]="form.voiceUrl"
+            [invalid]="!!voiceError()"
+            variant="secondary"
+            describedBy="create-session-voice-hint"
+          />
+          <p
+            id="create-session-voice-hint"
+            class="mt-1 text-xs"
+            [class.text-danger]="!!voiceError()"
+            [class.text-gray-10]="!voiceError()"
+          >
+            {{
+              voiceError() ||
+                'Discord ou similar. Visível só para você e para os confirmados.'
+            }}
+          </p>
+        </div>
+
         <fieldset>
           <legend class="mb-2 text-sm text-gray-12">Tags da Jogatina</legend>
           <div class="flex flex-wrap gap-2">
@@ -130,33 +168,67 @@ import { GameplaySessionsService } from '../../gameplay-sessions.service';
             Somente jogadores convidados poderão participar.
           </p>
         </div>
+
+        <div class="border-t border-gray-6 pt-4">
+          <ui-combobox
+            label="Convidar conexões (opcional)"
+            placeholder="Buscar por gamertag"
+            emptyText="Nenhuma conexão disponível."
+            hint="Os convites saem assim que a Jogatina for criada."
+            [multiple]="true"
+            [search]="searchConnections"
+            [(selectedOptions)]="selectedInvitees"
+          />
+        </div>
       </form>
     </ui-modal>
   `,
 })
 export class CreateSessionModalComponent {
   private gameService = inject(GameService);
+  private connectionsService = inject(ConnectionsService);
   private notification = inject(NotificationStore);
   private sessionsService = inject(GameplaySessionsService);
 
   isOpen = model<boolean>(false);
   loading = signal(false);
+  /** Jogo já escolhido ao abrir (ex.: a partir da página do jogo). */
+  presetGame = input<UiComboboxOption | null>(null);
 
   created = output<CreateSessionDto>();
 
   selectedGames = signal<UiComboboxOption[]>([]);
-  readonly minimumScheduledAt = this.toLocalDateTimeInput(new Date());
+  selectedInvitees = signal<UiComboboxOption[]>([]);
+  voiceError = signal('');
+  readonly minimumScheduledAt = toLocalDateTimeInput(new Date());
 
-  readonly predefinedTags = [
-    'Necessário microfone',
-    'PVP',
-    'PVE',
-    'Comunicação não ofensiva',
-    'Cooperativo',
-    'Competitivo',
-    'Casual',
-    'Iniciantes bem-vindos',
-  ];
+  readonly predefinedTags = SESSION_PREDEFINED_TAGS;
+
+  readonly searchConnections: UiComboboxSearch = async (query) => {
+    const profileId = this.sessionsService.currentProfileId();
+    if (!profileId) return [];
+    return (await this.connectionsService.searchConnections(profileId, query))
+      .filter((profile) => profile.$id !== profileId)
+      .map((profile) => ({
+        id: profile.$id,
+        label: `@${profile.gamertag}`,
+        founderGamertag: profile.gamertag,
+        description: 'Conexão',
+        imageUrl: profile.avatarUrl,
+        imageShape: 'avatar' as const,
+        icon: profile.avatarUrl ? undefined : 'ph-user',
+      }));
+  };
+
+  constructor() {
+    effect(() => {
+      const preset = this.presetGame();
+      if (!this.isOpen() || !preset) return;
+      untracked(() => {
+        if (!this.selectedGames().length) this.selectedGames.set([preset]);
+      });
+    });
+  }
 
   readonly searchGames: UiComboboxSearch = async (query) => {
     const response = await this.gameService.searchGame(query, { pageSize: 6 });
@@ -176,6 +248,7 @@ export class CreateSessionModalComponent {
     privacy: 'public' as SessionPrivacy,
     scheduledAt: this.defaultScheduledAt(),
     tags: [] as string[],
+    voiceUrl: '',
   };
 
   hasTag(tag: string): boolean {
@@ -220,6 +293,13 @@ export class CreateSessionModalComponent {
       });
       return;
     }
+    const voice = checkVoiceUrl(this.form.voiceUrl);
+    if (!voice.ok) {
+      this.voiceError.set(voice.message);
+      return;
+    }
+    this.voiceError.set('');
+    const invitedProfileIds = this.selectedInvitees().map((option) => option.id);
 
     const dto: CreateSessionDto = {
       gameId: game.id,
@@ -231,6 +311,8 @@ export class CreateSessionModalComponent {
       privacy: this.form.privacy,
       scheduledAt: scheduledAt.toISOString(),
       tags: this.form.tags,
+      ...(voice.value ? { voiceUrl: voice.value } : {}),
+      ...(invitedProfileIds.length ? { invitedProfileIds } : {}),
     };
 
     this.loading.set(true);
@@ -248,6 +330,8 @@ export class CreateSessionModalComponent {
 
   private resetForm(): void {
     this.selectedGames.set([]);
+    this.selectedInvitees.set([]);
+    this.voiceError.set('');
     this.form = {
       title: '',
       description: '',
@@ -255,16 +339,11 @@ export class CreateSessionModalComponent {
       privacy: 'public',
       scheduledAt: this.defaultScheduledAt(),
       tags: [],
+      voiceUrl: '',
     };
   }
 
   private defaultScheduledAt(): string {
-    return this.toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000));
-  }
-
-  private toLocalDateTimeInput(date: Date): string {
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-      .toISOString()
-      .slice(0, 16);
+    return toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000));
   }
 }

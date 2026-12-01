@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Query } from '../../shared/infra/appwrite/appwrite.client';
 import { CommentRow } from '../../types';
 import { CommentInput, CommentsRepository } from './comments.repository';
+import { BlocksStore } from '../safety/blocks.store';
 
 export type VoteAction = {
   op: 'add' | 'remove';
@@ -28,6 +29,8 @@ const TABLE_ID = 'game_comments';
 
 @Injectable({ providedIn: 'root' })
 export class CommentService {
+  private readonly blocks = inject(BlocksStore);
+
   constructor(private repo: CommentsRepository) {}
 
   async createComment(input: CommentInput) {
@@ -60,7 +63,14 @@ export class CommentService {
       queries.push(Query.isNull('parentId'), Query.orderAsc('voteCount'));
     }
 
-    return this.repo.list(queries);
+    // Leitura direta da tabela: o bloqueio só pode ser aplicado aqui, no
+    // cliente, e cobre apenas os perfis que a própria pessoa bloqueou.
+    const result = await this.repo.list(queries);
+    const rows = await this.blocks.withoutBlocked(
+      result.rows,
+      (row) => row.userProfile?.$id,
+    );
+    return rows.length === result.rows.length ? result : { ...result, rows };
   }
 
   async getCommentThread(

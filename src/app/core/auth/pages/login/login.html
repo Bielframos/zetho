@@ -7,6 +7,12 @@
       </p>
     </header>
 
+    <app-oauth-buttons
+      origin="/entrar"
+      [founder]="founder"
+      [campaign]="campaignId"
+    />
+
     <form
       #form="ngForm"
       (ngSubmit)="login(form)"
@@ -46,6 +52,7 @@
           #passwordField="ngModel"
           variant="secondary"
           required
+          revealable
           [invalid]="passwordField.invalid && (passwordField.touched || form.submitted)"
           [describedBy]="passwordField.invalid && (passwordField.touched || form.submitted) ? 'login-password-error' : null"
         />

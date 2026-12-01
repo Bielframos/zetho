@@ -42,7 +42,13 @@ import type { NewsSummary } from './news.types';
               </span>
             }
             @for (tag of news().tags.slice(0, 3); track tag) {
-              <span class="text-blue-11">#{{ tag }}</span>
+              <a
+                routerLink="/noticias"
+                [queryParams]="{ tag }"
+                class="rounded text-blue-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                [attr.title]="'Ver notícias com a tag ' + tag"
+                >#{{ tag }}</a
+              >
             }
           </div>
         </div>

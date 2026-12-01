@@ -6,8 +6,16 @@ import { GameplaySessionsService } from '../../gameplay-sessions.service';
 import { SessionCardComponent } from '../../components/session-card/session-card';
 import { CreateSessionModalComponent } from '../../components/create-session-modal/create-session-modal';
 import { SessionDetailModalComponent } from '../../components/session-detail-modal/session-detail-modal';
-import { GameplaySession, SessionFilter } from '../../gameplay-sessions.types';
+import {
+  GameplaySession,
+  SessionFilter,
+  SessionTimeframe,
+} from '../../gameplay-sessions.types';
 import { UiEmptyState } from '../../../../shared/ui/empty-state';
+import {
+  UiSegmentedControl,
+  UiSegmentOption,
+} from '../../../../shared/ui/segmented-control';
 
 @Component({
   selector: 'app-sessions-list-page',
@@ -19,6 +27,7 @@ import { UiEmptyState } from '../../../../shared/ui/empty-state';
     CreateSessionModalComponent,
     SessionDetailModalComponent,
     UiEmptyState,
+    UiSegmentedControl,
   ],
   templateUrl: './sessions-list.html',
 })
@@ -38,6 +47,11 @@ export class SessionsListPage implements OnInit {
     { key: 'invites', label: 'Convites', icon: 'ph-envelope-simple' },
   ];
 
+  readonly timeframeOptions: readonly UiSegmentOption<SessionTimeframe>[] = [
+    { id: 'upcoming', label: 'Próximas' },
+    { id: 'past', label: 'Passadas' },
+  ];
+
   ngOnInit() {
     void this.sessionsService.loadSessions();
     this.route.queryParamMap.subscribe((params) => {
@@ -49,6 +63,25 @@ export class SessionsListPage implements OnInit {
   setFilter(key: SessionFilter) {
     this.sessionsService.filter.set(key);
     void this.sessionsService.loadSessions();
+  }
+
+  setTimeframe(timeframe: SessionTimeframe) {
+    if (this.sessionsService.timeframe() === timeframe) return;
+    this.sessionsService.timeframe.set(timeframe);
+    void this.sessionsService.loadSessions();
+  }
+
+  loadMore() {
+    void this.sessionsService.loadMore();
+  }
+
+  emptyTitle() {
+    if (this.sessionsService.searchQuery().trim()) {
+      return 'Nenhuma Jogatina encontrada na busca';
+    }
+    return this.sessionsService.effectiveTimeframe() === 'past'
+      ? 'Nenhuma Jogatina passada por aqui'
+      : 'Nenhuma Jogatina por aqui';
   }
 
   onSearchChange(value: string) {

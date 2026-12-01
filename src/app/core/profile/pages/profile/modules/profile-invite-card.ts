@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, inject, signal } from '@angular/core';
 import { AuthStore } from '../../../../auth/auth.store';
 import { NotificationStore } from '../../../../system/notifications/notification.store';
 import { UiLoading } from '../../../../../shared/ui/loading';
 import { environment } from '../../../../../../environments/environment';
+import { ZCoinsService } from '../../../../zCoins/zcoins.service';
 
 @Component({
   selector: 'app-profile-invite-card',
@@ -21,7 +22,7 @@ import { environment } from '../../../../../../environments/environment';
             (click)="copyInviteLink(code)"
             class="ui-ghost-btn shrink-0"
             data-size="icon"
-            [attr.title]="inviteCopied() ? 'Copiado!' : 'Copiar link'"
+            [attr.title]="inviteCopied() ? 'Copiado' : 'Copiar link'"
           >
             <i
               [class]="
@@ -32,12 +33,25 @@ import { environment } from '../../../../../../environments/environment';
           </button>
         </div>
         <p class="text-xs text-gray-10 mt-2">
-          Compartilhe seu link: quem entrar por ele já nasce conectado a você —
-          vocês passam a seguir um ao outro e trocam bibliotecas.
+          Quem entrar pelo link já começa conectado a você.
+        </p>
+        <p
+          class="mt-2 flex items-center gap-1.5 text-xs text-gray-11"
+          data-testid="invite-reward"
+        >
+          <img src="/z-coin.webp" class="h-4 w-4" alt="" />
+          @if (inviteReward(); as amount) {
+            <span>
+              <strong class="font-semibold text-gray-12">+{{ amount }} Z-Coins</strong>
+              por amigo que criar conta.
+            </span>
+          } @else {
+            <span>Você ganha Z-Coins por amigo que criar conta.</span>
+          }
         </p>
       } @else {
         <p class="text-sm text-gray-11 mt-4 mb-3">
-          Você ainda não tem um código de convite.
+          Você ainda não tem link de convite.
         </p>
         <button
           (click)="generateCode()"
@@ -46,10 +60,10 @@ import { environment } from '../../../../../../environments/environment';
         >
           @if (generatingCode()) {
             <ui-loading [inline]="true" size="sm"></ui-loading>
-            Gerando código...
+            Gerando…
           } @else {
             <i class="ph ph-magic-wand text-[16px]"></i>
-            Gerar código de convite
+            Gerar link de convite
           }
         </button>
       }
@@ -60,8 +74,26 @@ export class AppProfileInviteCard {
   authStore = inject(AuthStore);
   private notification = inject(NotificationStore);
 
+  private zcoins = inject(ZCoinsService);
+
   generatingCode = signal(false);
   inviteCopied = signal(false);
+  /** Valor pago por amigo, vindo das mesmas regras que pagam o convite. */
+  inviteReward = signal<number | null>(null);
+
+  constructor() {
+    afterNextRender(() => {
+      this.zcoins
+        .getEarningRules()
+        .then((rules) => {
+          const amount = rules.find((rule) => rule.reason === 'friend_joined')
+            ?.amount;
+          if (typeof amount === 'number' && amount > 0)
+            this.inviteReward.set(amount);
+        })
+        .catch(() => undefined);
+    });
+  }
 
   inviteLink(code: string) {
     return new URL(
@@ -89,7 +121,7 @@ export class AppProfileInviteCard {
       await this.authStore.generateInviteCode();
     } catch {
       this.notification.show({
-        message: 'Erro ao gerar código de convite.',
+        message: 'Não foi possível gerar o link.',
         type: 'error',
       });
     } finally {

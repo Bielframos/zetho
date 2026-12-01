@@ -6,13 +6,154 @@
       >
         <i class="ph ph-storefront text-[22px] text-blue-11"></i>
       </div>
-      <div>
+      <div class="min-w-0 flex-1">
         <h1 class="text-2xl md:text-3xl text-gray-12">Loja de customização</h1>
-        <p class="text-gray-11">Compre e equipe temas para o seu perfil.</p>
+        <p class="text-gray-11">
+          Equipe temas no seu perfil, veja como ganhar Z-Coins e acompanhe seu extrato.
+        </p>
+      </div>
+      <div
+        class="hidden shrink-0 items-center gap-1.5 sm:flex"
+        aria-label="Seu saldo de Z-Coins"
+      >
+        <img src="/z-coin.webp" class="h-5 w-5" alt="" />
+        <span class="tabular-nums text-xl text-gray-12 font-semibold">{{ balance() }}</span>
       </div>
     </div>
   </header>
 
+  <ui-tabs
+    [tabs]="tabs"
+    [active]="activeTab()"
+    (activeChange)="onTabChange($event)"
+  ></ui-tabs>
+
+  @if (activeTab() === 'ganhar') {
+    <section aria-labelledby="shop-rules-title" class="animate-fade-in-slide">
+      <h2 id="shop-rules-title" class="sr-only">Como ganhar Z-Coins</h2>
+      @if (rulesLoading()) {
+        <div class="py-10">
+          <ui-loading fallback="Carregando regras..."></ui-loading>
+        </div>
+      } @else if (rulesError(); as message) {
+        <div class="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger">
+          <span>{{ message }}</span>
+          <button type="button" class="ui-secondary-btn" data-size="sm" (click)="loadRules(true)">
+            Tentar de novo
+          </button>
+        </div>
+      } @else if (ruleGroups().length === 0) {
+        <p class="px-4 py-10 text-center text-sm text-gray-11">
+          Nenhuma regra disponível no momento.
+        </p>
+      } @else {
+        @for (group of ruleGroups(); track group.category) {
+          <h3 class="border-b border-gray-6 bg-gray-2/50 px-4 py-2 text-xs uppercase tracking-[0.18em] text-gray-10">
+            {{ group.label }}
+          </h3>
+          <ul class="divide-y divide-gray-6 border-b border-gray-6">
+            @for (rule of group.rules; track rule.reason) {
+              <li class="flex items-start gap-4 px-4 py-3">
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium text-gray-12">{{ rule.title }}</p>
+                  <p class="mt-0.5 text-sm text-gray-11">{{ rule.description }}</p>
+                  <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-10">
+                    <span>{{ rule.limit }}</span>
+                    @if (rule.countsForRanking) {
+                      <span class="rounded-full bg-blue-3 px-2 py-0.5 text-blue-11">
+                        Conta no ranking semanal
+                      </span>
+                    }
+                  </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-1">
+                  <img src="/z-coin.webp" class="h-4 w-4" alt="" />
+                  <span class="tabular-nums text-base font-semibold text-gray-12">+{{ rule.amount }}</span>
+                  <span class="sr-only">Z-Coins</span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </section>
+  }
+
+  @if (activeTab() === 'extrato') {
+    <section aria-labelledby="shop-statement-title" class="animate-fade-in-slide">
+      <div class="flex items-center justify-between gap-3 border-b border-gray-6 px-4 py-3">
+        <h2 id="shop-statement-title" class="text-sm text-gray-11">Seus lançamentos</h2>
+        <div class="flex items-center gap-1.5 text-sm text-gray-11">
+          Saldo
+          <img src="/z-coin.webp" class="h-4 w-4" alt="" />
+          <span class="tabular-nums font-semibold text-gray-12">{{ balance() }}</span>
+        </div>
+      </div>
+
+      @if (statement.loading()) {
+        <div class="py-10">
+          <ui-loading fallback="Carregando extrato..."></ui-loading>
+        </div>
+      } @else if (statement.error(); as message) {
+        <div class="m-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger">
+          <span>{{ message }}</span>
+          <button type="button" class="ui-secondary-btn" data-size="sm" (click)="statement.load(true)">
+            Tentar de novo
+          </button>
+        </div>
+      } @else if (statement.items().length === 0) {
+        <div class="px-4 py-10 text-center">
+          <p class="text-sm text-gray-11">Você ainda não tem lançamentos.</p>
+          <button type="button" class="mt-3 text-sm text-blue-11 hover:underline" (click)="onTabChange('ganhar')">
+            Veja como ganhar Z-Coins
+          </button>
+        </div>
+      } @else {
+        <ul class="divide-y divide-gray-6 border-b border-gray-6">
+          @for (item of statement.items(); track item.id) {
+            <li class="flex items-center gap-4 px-4 py-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm text-gray-12">{{ item.label }}</p>
+                <p class="text-xs text-gray-10">
+                  <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
+                </p>
+              </div>
+              <span
+                class="shrink-0 tabular-nums text-base font-semibold"
+                [class.text-success]="item.amount > 0"
+                [class.text-gray-11]="item.amount <= 0"
+              >
+                {{ item.amount > 0 ? '+' : '' }}{{ item.amount }}
+                <span class="sr-only">Z-Coins</span>
+              </span>
+            </li>
+          }
+        </ul>
+        @if (statement.loadMoreError(); as message) {
+          <p class="px-4 pt-3 text-center text-sm text-danger" role="alert">{{ message }}</p>
+        }
+        @if (statement.hasMore()) {
+          <div class="flex justify-center p-4">
+            <button
+              type="button"
+              class="ui-secondary-btn"
+              [disabled]="statement.loadingMore()"
+              (click)="statement.loadMore()"
+            >
+              @if (statement.loadingMore()) {
+                <ui-loading [inline]="true" size="sm"></ui-loading>
+                Carregando...
+              } @else {
+                Carregar mais
+              }
+            </button>
+          </div>
+        }
+      }
+    </section>
+  }
+
+  @if (activeTab() === 'temas') {
   <section>
     @if (isLoading) {
     <div class="flex justify-center py-12">
@@ -106,4 +247,5 @@
     </ul>
     }
   </section>
+  }
 </div>

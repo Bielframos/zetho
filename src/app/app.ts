@@ -2,6 +2,7 @@ import { UiFounderBadge } from './shared/ui/founder-badge';
 import { PublicEntryLayout } from './shared/app/public-entry-layout';
 import { ColorModeStore } from './core/system/color-mode/color-mode.store';
 import { FollowControl } from './shared/ui/follow-control';
+import { ProfileSafetyMenu } from './shared/app/safety/profile-safety-menu';
 import { ProfileThemeContrast } from './shared/ui/profile-theme-contrast';
 import { ColorModeSelector } from './shared/ui/color-mode-selector';
 import { CommonModule, DOCUMENT } from '@angular/common';
@@ -30,21 +31,26 @@ import { filter } from 'rxjs';
 import { AuthStore } from './core/auth/auth.store';
 import { AppSearchInput } from './shared/app/search-input/search-input';
 import { ToasterComponent } from './core/system/notifications/toaster.component';
+import { PwaPromptsComponent } from './core/system/pwa/pwa-prompts.component';
 import { environment } from '../environments/environment';
 import { ZCoinsService } from './core/zCoins/zcoins.service';
 import { ZCoinBalance } from './shared/ui/z-coin-balance';
 import { UiProfileFavorites } from './shared/ui/profile-favorites';
+import { UiProfileShowcase } from './core/achievements/components/profile-showcase';
 import { UiProfileSocials } from './shared/ui/profile-socials';
 import { ProfileStore } from './core/userProfiles/profile.store';
+import type { UserProfile } from './core/userProfiles/userProfile.types';
 import { ProfileLayoutStore } from './shared/app/profile-layout/profile-layout.store';
 import { getThemeMediaUrl } from './core/themes/theme-media';
 
 import { NotificationsSheetComponent } from './core/system/notifications/notifications-sheet.component';
 import { InAppNotificationStore } from './core/system/notifications/in-app-notification.store';
+import { QuickLogDialog } from './core/zEntries/quick-log/quick-log-dialog.service';
+import { QuickLogShortcut } from './shared/app/quick-log-shortcut';
 
 @Component({
   selector: 'app-root',
-  imports: [UiFounderBadge, FollowControl,ProfileThemeContrast,
+  imports: [UiFounderBadge, FollowControl, ProfileSafetyMenu,ProfileThemeContrast,
     PublicEntryLayout,
     ColorModeSelector,
     UiSheet,
@@ -56,8 +62,10 @@ import { InAppNotificationStore } from './core/system/notifications/in-app-notif
     RouterLinkActive,
     RouterOutlet,
     ToasterComponent,
+    PwaPromptsComponent,
     UiProfileFavorites,
     UiProfileSocials,
+    UiProfileShowcase,
     ZCoinBalance,
   ],
   templateUrl: './app.html',
@@ -76,6 +84,8 @@ export class App {
   private zCoinsService = inject(ZCoinsService);
   private inAppNotifications = inject(InAppNotificationStore);
   private document = inject(DOCUMENT);
+  private quickLog = inject(QuickLogDialog);
+  private quickLogShortcut = inject(QuickLogShortcut);
   private searchFocusTimer?: ReturnType<typeof setTimeout>;
   private lastOnlineRoute = '/';
   private dailyLoginAttemptedFor = '';
@@ -85,20 +95,69 @@ export class App {
   profileTabs = [
     {
       key: 'games',
+      span: 2,
+      /** Divisórias só entre itens (borda à direita e/ou abaixo); a moldura é a do cartão. */
+      edges: 'border-r border-b',
       label: 'Jogos',
       icon: 'ph-game-controller',
     },
     {
+      key: 'diario',
+      span: 1,
+      edges: 'border-b',
+      label: 'Diário',
+      icon: 'ph-notebook',
+    },
+    {
       key: 'listas',
+      span: 1,
+      edges: 'border-r border-b',
       label: 'Listas',
       icon: 'ph-list-star',
     },
     {
       key: 'conexoes',
+      span: 1,
+      edges: 'border-r border-b',
       label: 'Conexões',
       icon: 'ph-users-three',
     },
+    {
+      key: 'reviews',
+      span: 1,
+      edges: 'border-b',
+      label: 'Reviews',
+      icon: 'ph-star',
+    },
+    {
+      key: 'conquistas',
+      span: 1,
+      edges: 'border-r',
+      label: 'Conquistas',
+      icon: 'ph-medal',
+    },
+    {
+      key: 'estatisticas',
+      span: 2,
+      edges: '',
+      label: 'Estatísticas',
+      icon: 'ph-chart-bar',
+    },
   ];
+
+  /**
+   * Jogos da biblioteca do perfil: zerados, na fila, jogando e dropados. A
+   * lista de desejos fica de fora, igual ao total da página de estatísticas,
+   * para os dois números baterem.
+   */
+  profileGamesTotal(profile: UserProfile) {
+    return (
+      (profile.totalsCompleted ?? 0) +
+      (profile.totalsBacklog ?? 0) +
+      (profile.totalsPlaying ?? 0) +
+      (profile.totalsDropped ?? 0)
+    );
+  }
 
   get searchShortcut() {
     return /Mac|iPhone|iPad/.test(
@@ -204,6 +263,13 @@ export class App {
     this.registerConnectionWatch();
     this.registerDailyLoginReward();
     this.registerInAppNotifications();
+    this.quickLogShortcut.register(this.destroyRef);
+  }
+
+  /** Ação "Registrar" da navegação: abre o diálogo global (DIA-3). */
+  openQuickLog() {
+    this.closeMobileMenu();
+    this.quickLog.open();
   }
 
   onSearch(query: string) {
@@ -232,7 +298,13 @@ export class App {
   }
 
   isPublicEntryRoute() {
-    return ['/landing', '/entrar', '/registrar'].includes(this.currentPath());
+    return [
+      '/landing',
+      '/entrar',
+      '/registrar',
+      '/entrar/oauth',
+      '/entrar/gamertag',
+    ].includes(this.currentPath());
   }
 
   isLandingRoute() {
@@ -411,7 +483,8 @@ export class App {
       }
       if (profileId === this.notificationsLoadedForProfile) return;
       this.notificationsLoadedForProfile = profileId;
-      void this.inAppNotifications.loadNotifications();
+      // Carrega agora e mantém o contador atualizado enquanto a aba estiver visível.
+      this.inAppNotifications.startAutoRefresh(profileId);
     });
   }
 

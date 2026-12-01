@@ -28,6 +28,7 @@ import {
   ListSocialState,
 } from '../../../dashboard/dashboard.service';
 import { UiShareModal } from '../../../share/share-modal';
+import { ReportAction } from '../../../../shared/app/safety/report-action';
 import { ShareCardData } from '../../../share/share.types';
 
 @Component({
@@ -43,6 +44,7 @@ import { ShareCardData } from '../../../share/share.types';
     ReactiveFormsModule,
     AppListMenu,
     UiShareModal,
+    ReportAction,
   ],
 })
 export class ListPage implements OnDestroy {

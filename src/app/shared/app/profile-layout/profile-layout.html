@@ -35,6 +35,7 @@
       } @else if (authStore.isAuthenticated()) {
         @if (profile; as person) {
           <ui-follow-control class="shrink-0" variant="icon" [profileId]="person.$id" [gamertag]="person.gamertag" />
+          <app-profile-safety-menu [profile]="person" />
         }
       }
     </div>
@@ -55,6 +56,7 @@
     <ui-profile-favorites variant="strip" [profile]="person">
       <ui-profile-socials [profile]="person" />
     </ui-profile-favorites>
+    <ui-profile-showcase [profileId]="person.$id" />
     }
   </header>
 

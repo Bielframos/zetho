@@ -57,12 +57,23 @@ export interface ShareFounderData {
   badgeUrl: string;
 }
 
+/** Índice de compatibilidade entre dois perfis (0 a 100). */
+export interface ShareCompatibilityData {
+  kind: 'compatibility';
+  author: ShareAuthor;
+  other: ShareAuthor;
+  score: number;
+  commonGames: number;
+  commonRated: number;
+}
+
 export type ShareCardData =
   | ShareFounderData
   | ShareZereiData
   | ShareReviewData
   | ShareLibraryData
-  | ShareListData;
+  | ShareListData
+  | ShareCompatibilityData;
 
 /** Quantidades oferecidas ao compartilhar uma lista (N primeiros itens). */
 export const SHARE_LIST_COUNTS = [3, 5, 10] as const;

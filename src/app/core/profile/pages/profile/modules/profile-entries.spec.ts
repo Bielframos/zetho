@@ -21,8 +21,10 @@ describe('Profile entry groups', () => {
   function setup(
     own = false,
     suggestions: any[] = [{ $id: 'suggestion', name: 'Example', slug: 'example' }],
+    profile: Record<string, unknown> = { $id: 'owner' },
   ) {
     const controller = {
+      status: signal('completed'),
       grouping: signal('none'),
       initialLoading: signal(false),
       loaded: signal(true),
@@ -39,7 +41,7 @@ describe('Profile entry groups', () => {
       providers: [
         provideRouter([]),
         { provide: ZEntriesController, useValue: controller },
-        { provide: ProfileStore, useValue: { itsMe: () => own, current: () => ({ $id: 'owner' }) } },
+        { provide: ProfileStore, useValue: { itsMe: () => own, current: () => profile } },
         { provide: GameRepository, useValue: { findBySlugs } },
       ],
     }).overrideComponent(UiUserLibGrid, {
@@ -63,6 +65,37 @@ describe('Profile entry groups', () => {
       .toEqual([true, false]);
   });
 
+  it('offers "Compartilhar biblioteca" only to the owner, with profile totals and visible covers', () => {
+    const profile = {
+      $id: 'owner', gamertag: 'ana', avatarUrl: null,
+      totalsCompleted: 4, totalsPlaying: 2, totalsDropped: 1, totalsWishlist: 3, totalsBacklog: 5,
+    };
+    const entries = [
+      { $id: 'a', game: { name: 'First', coverUrl: 'https://img/a.jpg' } },
+      { $id: 'b', game: { name: 'Second', coverUrl: null } },
+    ];
+    const owner = setup(true, [], profile);
+    owner.controller.entries.set(entries);
+    owner.fixture.detectChanges();
+    const button = [...owner.fixture.nativeElement.querySelectorAll('button')]
+      .find((item: HTMLButtonElement) => item.getAttribute('aria-label') === 'Compartilhar biblioteca');
+    expect(button).toBeDefined();
+    expect(owner.fixture.componentInstance.libraryShareData()).toEqual({
+      kind: 'library',
+      author: { gamertag: 'ana', avatarUrl: null },
+      covers: ['https://img/a.jpg'],
+      counts: { completed: 4, playing: 2, dropped: 1, wishlist: 3 },
+    });
+    expect(owner.fixture.nativeElement.querySelector('ui-share-modal')).not.toBeNull();
+    TestBed.resetTestingModule();
+
+    const visitor = setup(false, [], profile);
+    visitor.controller.entries.set(entries);
+    visitor.fixture.detectChanges();
+    expect(visitor.fixture.nativeElement.querySelector('[aria-label="Compartilhar biblioteca"]')).toBeNull();
+    expect(visitor.fixture.nativeElement.querySelector('ui-share-modal')).toBeNull();
+  });
+
   it('renders the subtle grouping toolbar without the floating button and updates URL while preserving status', async () => {
     const { fixture } = setup();
     const router = TestBed.inject(Router);
@@ -73,7 +106,7 @@ describe('Profile entry groups', () => {
     expect(fixture.nativeElement.querySelector('#profile-entry-grouping')).toBeNull();
 
     const button: HTMLElement = fixture.nativeElement.querySelector('ui-select button');
-    expect(button.textContent).toContain('Recentes · sem agrupamento');
+    expect(button.getAttribute('title')).toContain('Recentes · sem agrupamento');
     expect(fixture.nativeElement.querySelector('label').classList).toContain('sr-only');
 
     fixture.nativeElement.querySelector('ui-select button').click();
@@ -83,6 +116,33 @@ describe('Profile entry groups', () => {
     options[2].click();
     await fixture.whenStable();
     expect(router.parseUrl(router.url).queryParams).toEqual({ t: 'completed', group: 'alphabetical' });
+  });
+
+  it('shows the status filters as icon links in one bar with the grouping and share actions', async () => {
+    const profile = {
+      $id: 'owner', gamertag: 'ana', totalsCompleted: 4, totalsPlaying: 2,
+      totalsDropped: 1, totalsWishlist: 3, totalsBacklog: 5,
+    };
+    const { controller, fixture } = setup(true, [], profile);
+    controller.status.set('playing');
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?group=alphabetical');
+    fixture.detectChanges();
+
+    const links: HTMLAnchorElement[] = [
+      ...fixture.nativeElement.querySelectorAll('nav[aria-label="Status da biblioteca"] a'),
+    ];
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Zerados · 4', 'Biblioteca · 5', 'Jogando · 2', 'Dropados · 1', 'Lista de desejos · 3',
+    ]);
+    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([null, null, 'true', null, null]);
+    expect(links[2].textContent).toContain('2');
+    expect(links[0].textContent?.trim()).toBe('');
+
+    // Mesma regra de antes: o filtro vive em ?t=, preservando o agrupamento.
+    expect(links[4].getAttribute('href')).toBe('/player/ana?group=alphabetical&t=wishlist');
+    expect(fixture.nativeElement.querySelector('ui-select')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Compartilhar biblioteca"]')).not.toBeNull();
   });
 
   it('loads the own-profile suggestion after a successful empty page with zero offset', async () => {

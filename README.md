@@ -27,6 +27,20 @@ Abra http://localhost:4200. Os comandos `start`, `build` e `test` geram `src/env
 
 **Tudo que começa com `PUBLIC_` entra no navegador.** Nunca use chaves de servidor nessa configuração. Firebase Analytics é opcional e não é inicializado sem API key, project ID e app ID. Não é necessário configurar Firebase para usar o núcleo do app.
 
+### Entrar com Google ou Discord (opcional)
+
+`PUBLIC_OAUTH_PROVIDERS` lista, separados por vírgula, os provedores exibidos nas telas de entrada e cadastro: `google`, `discord` ou ambos. Vazio (padrão) não mostra nenhum botão; outros valores fazem a configuração falhar. Para cada provedor listado:
+
+1. No console Appwrite, em *Auth → Settings*, ative o provedor e informe o client ID e o client secret criados no Google Cloud Console ou no Discord Developer Portal.
+2. No provedor, cadastre como URL de redirecionamento a URL de callback que o Appwrite mostra ao ativar o provedor.
+3. Confirme que o domínio de `PUBLIC_APP_URL` está nas plataformas Web do projeto Appwrite: a volta do login vai para `/entrar/oauth` nesse domínio.
+
+Quem entra pela primeira vez escolhe a gamertag em `/entrar/gamertag` e segue para o onboarding. Contas que já existem com o mesmo e-mail entram na conta existente.
+
+### Notificações push (opcional)
+
+`PUBLIC_WEB_PUSH_PUBLIC_KEY` recebe a chave **pública** VAPID (87 caracteres base64url), a mesma de `WEB_PUSH_VAPID_PUBLIC_KEY` na API, que guarda a chave privada. Gere o par uma vez na API com `pnpm exec web-push generate-vapid-keys`. Vazia (padrão), a opção de push não aparece. O push depende do service worker, que só é ativado no build de produção.
+
 ## Verificar alterações
 
 ```bash

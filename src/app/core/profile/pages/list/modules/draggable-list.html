@@ -62,7 +62,9 @@
         [compact]="true"
         source="editorial_list"
       />
-      } }
+      } } @else {
+      <app-list-item-note [item]="item" [editable]="!!itsMe()" />
+      }
     </div>
     @if (itsMe()) {
     <app-list-card-menu [item]="item" />

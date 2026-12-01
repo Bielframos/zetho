@@ -45,8 +45,12 @@ export interface UiSelectOption {
         [disabled]="disabled()"
         (click)="toggle()"
         (keydown)="onKeydown($event)"
-        [class]="bar() ? 'flex min-h-10 w-full cursor-pointer items-center gap-3 bg-canvas px-4 py-2 text-left text-sm text-gray-11 transition-colors hover:bg-gray-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50' : 'flex min-h-12 w-full items-center gap-3 rounded-lg border border-line-strong bg-gray-2 px-3 py-2 text-left text-sm text-gray-12 transition-colors hover:border-gray-8 focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50'"
+        [attr.title]="iconOnly() ? label() + ': ' + (selected()?.label ?? placeholder()) : null"
+        [class]="iconOnly() ? 'flex size-11 cursor-pointer items-center justify-center bg-canvas text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50' : bar() ? 'flex min-h-10 w-full cursor-pointer items-center gap-3 bg-canvas px-4 py-2 text-left text-sm text-gray-11 transition-colors hover:bg-gray-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50' : 'flex min-h-12 w-full items-center gap-3 rounded-lg border border-line-strong bg-gray-2 px-3 py-2 text-left text-sm text-gray-12 transition-colors hover:border-gray-8 focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50'"
       >
+        @if (iconOnly(); as triggerIcon) {
+          <i class="ph {{ triggerIcon }} text-[18px]" aria-hidden="true"></i>
+        } @else {
         @if (selected()?.logo; as logo) {
           <span
             class="h-5 w-8 shrink-0 bg-current"
@@ -65,10 +69,12 @@ export interface UiSelectOption {
           [class.rotate-180]="open()"
           aria-hidden="true"
         ></i>
+        }
       </button>
       @if (open() && !disabled()) {
         <div
-          class="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-lg border border-line-strong bg-gray-2 shadow-xl"
+          [class]="iconOnly() ? 'absolute right-0 top-full z-30 mt-2 w-72 max-w-[calc(100vw-2rem)]' : 'absolute inset-x-0 top-full z-30 mt-2'"
+          class="overflow-hidden rounded-lg border border-line-strong bg-gray-2 shadow-xl"
         >
           @if (searchable()) {
             <input
@@ -146,6 +152,8 @@ export class UiSelect {
   readonly label = input.required<string>();
   readonly hideLabel = input(false);
   readonly bar = input(false);
+  /** Gatilho só com ícone (barra de ações); o menu abre alinhado à direita. */
+  readonly iconOnly = input<string | null>(null);
   readonly options = input.required<readonly UiSelectOption[]>();
   readonly placeholder = input('Selecione');
   readonly searchable = input(false);

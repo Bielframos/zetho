@@ -62,6 +62,23 @@ export const userGuardWithSsr: CanMatchFn = async () => {
   return true;
 };
 
+/**
+ * Escolha de gamertag: só para uma conta autenticada sem perfil. No SSR a
+ * sessão do visitante não existe, então a decisão fica para o navegador.
+ */
+export const pendingProfileGuard: CanMatchFn = async () => {
+  if (isPlatformServer(inject(PLATFORM_ID))) return true;
+
+  const authStore = inject(AuthStore);
+  const router = inject(Router);
+
+  await authStore.ready;
+
+  if (authStore.isAuthenticated()) return router.parseUrl('/feed');
+  if (!authStore.pendingAccount()) return router.parseUrl('/entrar');
+  return true;
+};
+
 export const adminGuard: CanMatchFn = async () => {
   const authStore = inject(AuthStore);
   const router = inject(Router);

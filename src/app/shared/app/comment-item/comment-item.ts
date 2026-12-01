@@ -7,11 +7,12 @@ import { CommentsController } from '../../../core/comments/comments.controller';
 import { CommentRow, UserProfileRow } from '../../../types';
 import { RouterLink } from '@angular/router';
 import { UiLoading } from '../../ui/loading';
+import { ReportAction } from '../safety/report-action';
 
 @Component({
   selector: 'app-comment-item',
   templateUrl: './comment-item.html',
-  imports: [UiFounderBadge, FormsModule, NgClass, RouterLink, UiLoading],
+  imports: [UiFounderBadge, FormsModule, NgClass, RouterLink, UiLoading, ReportAction],
 })
 export class AppCommentItem {
   controller = inject(CommentsController);

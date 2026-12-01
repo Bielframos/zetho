@@ -18,8 +18,14 @@
 
   </section>
 
+  <ui-tabs [tabs]="tabs" [active]="activeTab()" (activeChange)="selectTab($event)" />
+
+  @switch (activeTab()) {
+  @case ('perfil') {
+  <div role="tabpanel" aria-labelledby="tab-perfil" class="animate-fade-in-slide">
   <section class="flex items-center flex-col p-6 border-b border-gray-6">
     <button
+      aria-label="Escolher foto de perfil"
       class="group relative cursor-pointer w-40 h-40 rounded-full border border-gray-6 overflow-hidden"
       (click)="profilePicInput.click()"
     >
@@ -34,7 +40,7 @@
       </div>
     </button>
 
-    <label class="text-xs text-gray-11 mt-2">Foto de perfil</label>
+    <span class="text-xs text-gray-11 mt-2">Foto de perfil</span>
 
     <button
       class="ui-secondary-btn mt-4"
@@ -53,22 +59,12 @@
     />
   </section>
 
-  <section class="border-b border-gray-6 p-4">
-    <a routerLink="/fundador" class="ui-secondary-btn w-full justify-center">Minha insígnia de fundador <i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
-  </section>
-
-  <app-profile-invite-card></app-profile-invite-card>
-
-  <header class="p-4 border-t-8 border-b border-gray-6">
-    <h2 class="text-2xl">Meus dados</h2>
-  </header>
-
-  <section class="p-4 mb-6 divide-y divide-gray-6">
-    <div class="flex flex-col gap-2.5 w-full pb-8">
+  <section class="px-4 divide-y divide-gray-6">
+    <div class="flex flex-col gap-3 w-full py-4">
       <ui-input
         type="text"
         label="Nome"
-        placeholder="Gabriel França"
+        placeholder="Seu nome"
         name="name"
         [formControl]="name"
         variant="secondary"
@@ -76,7 +72,7 @@
       />
 
       @if (name.errors?.['invalidName']) {
-      <small class="text-red px-4 text-danger -mt-2">O nome é inválido</small>
+      <small class="text-red px-4 text-danger -mt-2">Nome inválido</small>
       }
       <button
         type="submit"
@@ -84,16 +80,16 @@
         [disabled]="name.errors?.['notChanged']"
         (click)="updateName()"
       >
-        Alterar nome
+        Salvar nome
       </button>
     </div>
 
-    <div class="flex flex-col gap-2.5 w-full py-8">
+    <div class="flex flex-col gap-3 w-full py-4">
       <div class="relative">
         <ui-input
           label="Gamertag"
           type="text"
-          placeholder="Bielframos"
+          placeholder="seunome"
           name="gamertag"
           [formControl]="gamertag"
           variant="secondary"
@@ -125,12 +121,12 @@
           [disabled]="gamertag.errors?.['notChanged']"
           (click)="updateGamertag()"
         >
-          Alterar gamertag
+          Salvar gamertag
         </button>
       </div>
     </div>
 
-    <div class="py-8">
+    <div class="py-4">
       <label [for]="bio" class="text-sm text-gray-12 px-4 text-start"
         >Bio</label
       >
@@ -138,7 +134,7 @@
       <textarea
         name="bio"
         id="bio"
-        placeholder="Diga algo sobre você…"
+        placeholder="Conte algo sobre você"
         class="mt-1.5 rounded-lg px-4 w-full py-2 font-light border border-gray-6 bg-transparent placeholder:text-gray-10 text-gray-12 outline-none focus:ring-2 focus:ring-focus-ring transition-colors duration-200 ease-in-out disabled:bg-transparent min-h-[64px] max-h-[160px]"
         [formControl]="bio"
         maxlength="128"
@@ -163,17 +159,17 @@
           [disabled]="bio.errors?.['notChanged']"
           (click)="updateBio()"
         >
-          Alterar bio
+          Salvar bio
         </button>
       </div>
     </div>
 
     <form
       [formGroup]="social"
-      class="flex flex-col gap-2 text-gray-11 py-8"
+      class="flex flex-col gap-2 text-gray-11 py-4"
       (submit)="updateSocial()"
     >
-      <h4 class="text-sm text-gray-12 text-start">Social</h4>
+      <h3 class="text-sm font-medium text-gray-12 text-start">Social</h3>
       <!-- Perfil da Steam -->
       <div class="flex gap-2 items-center">
         <svg
@@ -193,7 +189,7 @@
           type="text"
           name="steam"
           formControlName="steam"
-          placeholder="Seu perfil Steam"
+          placeholder="Perfil Steam"
           class="flex-1"
           variant="secondary"
         />
@@ -218,7 +214,7 @@
           type="text"
           name="xbox"
           formControlName="xbox"
-          placeholder="Seu perfil Xbox"
+          placeholder="Perfil Xbox"
           class="flex-1"
           variant="secondary"
         />
@@ -243,30 +239,87 @@
           type="text"
           name="psn"
           formControlName="psn"
-          placeholder="Seu perfil Playstation"
+          placeholder="Perfil PlayStation"
           class="flex-1"
           variant="secondary"
         />
       </div>
 
       <button type="submit" class="ui-secondary-btn w-fit ml-auto">
-        Salvar perfil social
+        Salvar redes
       </button>
     </form>
+  </section>
+  </div>
+  }
+  @case ('aparencia') {
+  <div role="tabpanel" aria-labelledby="tab-aparencia" class="animate-fade-in-slide">
+    @if (isThemesLoading()) {
+    <div class="grid grid-cols-2 gap-3 p-4 md:grid-cols-3" aria-busy="true">
+      @for (i of [1, 2, 3]; track i) {
+      <div class="aspect-video animate-pulse rounded-lg bg-gray-3"></div>
+      }
+    </div>
+    } @else {
+    <div role="group" aria-label="Tema do perfil" class="grid grid-cols-2 gap-3 p-4 md:grid-cols-3">
+      <button
+        type="button"
+        title="Sem tema personalizado"
+        (click)="equipTheme(null)"
+        [attr.aria-pressed]="!activeThemeId()"
+        class="relative aspect-video cursor-pointer overflow-hidden rounded-lg border bg-gray-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        [class]="!activeThemeId() ? 'border-blue-9 ring-1 ring-blue-9' : 'border-gray-6 hover:border-gray-8'"
+      >
+        <i class="ph ph-prohibit absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 text-3xl text-gray-10" aria-hidden="true"></i>
+        @if (!activeThemeId()) {
+        <span class="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-blue-9 px-2 py-0.5 text-xs text-white"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Ativo</span>
+        }
+        <span class="absolute inset-x-0 bottom-0 truncate bg-gray-3 px-3 py-2 text-sm text-gray-12">Padrão</span>
+      </button>
 
-    <div #emailSection id="account-email" class="flex flex-col gap-2.5 w-full pt-8 scroll-mt-20">
-      <div>
-        <ui-input
-          type="email"
-          label="E-mail"
-          placeholder="bielframos@zetho.com"
-          name="email"
-          [formControl]="email"
-          variant="secondary"
-          required
-        />
+      @for (theme of unlockedThemes(); track theme.$id) {
+      <button
+        type="button"
+        (click)="equipTheme(theme.$id)"
+        [attr.aria-pressed]="activeThemeId() === theme.$id"
+        class="relative aspect-video cursor-pointer overflow-hidden rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        [class]="activeThemeId() === theme.$id ? 'border-blue-9 ring-1 ring-blue-9' : 'border-gray-6 hover:border-gray-8'"
+        [style.background-color]="theme.backgroundColor || theme.primaryColor || '#18191b'"
+      >
+        @if (theme.backgroundImageId) {
+        <img [src]="getMediaUrl(theme.backgroundImageId)" alt="" class="absolute inset-0 h-full w-full object-cover" />
+        }
+        @if (activeThemeId() === theme.$id) {
+        <span class="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-blue-9 px-2 py-0.5 text-xs text-white"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Ativo</span>
+        }
+        <span class="absolute inset-x-0 bottom-0 truncate bg-black/60 px-3 py-2 text-sm text-white" [title]="theme.name">{{ theme.name }}</span>
+      </button>
+      }
+    </div>
 
-      </div>
+    @if (unlockedThemes().length === 0) {
+    <p class="px-4 pb-4 text-sm text-gray-11">
+      Nenhum tema desbloqueado. Veja a
+      <a routerLink="/loja" class="text-blue-11 hover:underline">Z Shop</a>
+      para pegar temas.
+    </p>
+    }
+    }
+  </div>
+  }
+  @case ('conta') {
+  <div role="tabpanel" aria-labelledby="tab-conta" class="animate-fade-in-slide">
+  <section class="px-4 py-4">
+    <div #emailSection id="account-email" class="flex w-full scroll-mt-20 flex-col gap-3">
+      <ui-input
+        type="email"
+        label="E-mail"
+        placeholder="voce@email.com"
+        name="email"
+        [formControl]="email"
+        variant="secondary"
+        required
+      />
 
       <button
         type="submit"
@@ -274,115 +327,46 @@
         [disabled]="email.errors?.['notChanged']"
         (click)="openDialog('email')"
       >
-        Alterar e-mail
+        Salvar e-mail
       </button>
     </div>
   </section>
 
-  <header class="p-4 border-t-8 border-b border-gray-6">
-    <h2 class="text-2xl">Aparência</h2>
-    <p class="text-gray-11">Escolha o tema aplicado ao seu perfil.</p>
-  </header>
-
-  <section>
-    <div class="flex flex-col gap-4 w-full">
-      @if (isThemesLoading()) {
-      <div class="flex justify-center py-8">
-        <i class="ph ph-spinner animate-spin text-3xl text-link"></i>
-      </div>
-      } @else {
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-gray-6">
-        <button
-          type="button"
-          (click)="equipTheme(null)"
-          class="h-32 bg-gray-1 p-4 text-left transition-colors hover:bg-gray-2 cursor-pointer"
-        >
-          <div class="flex h-full flex-col justify-between">
-            <i class="ph ph-prohibit text-2xl text-gray-11"></i>
-            <div>
-              <span class="block text-gray-12">Padrão</span>
-              <span class="text-sm text-gray-11"> Sem tema personalizado </span>
-            </div>
-          </div>
-        </button>
-
-        @for (theme of unlockedThemes(); track theme.$id) {
-        <button
-          type="button"
-          (click)="equipTheme(theme.$id)"
-          class="relative h-32 overflow-hidden p-4 text-left transition-colors group cursor-pointer"
-          [style.background-color]="theme.backgroundColor || theme.primaryColor || '#18191b'"
-        >
-          @if (theme.backgroundImageId) {
-          <img
-            [src]="getMediaUrl(theme.backgroundImageId)"
-            [alt]="theme.name"
-            class="absolute inset-y-0 right-0 h-full w-3/4 object-cover opacity-70 group-hover:opacity-60 transition-all"
-            style="
-              mask-image: linear-gradient(to right, transparent, black 35%);
-              -webkit-mask-image: linear-gradient(
-                to right,
-                transparent,
-                black 35%
-              );
-            "
-          />
-          }
-
-          <div class="absolute inset-0 bg-black/10"></div>
-
-          @if (activeThemeId() === theme.$id) {
-          <span
-            class="absolute right-3 top-3 border border-blue-7 bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
-          >
-            Ativo
-          </span>
-          }
-
-          <div class="relative z-10 flex h-full flex-col justify-end">
-            <span class="block truncate text-gray-12" [title]="theme.name">
-              {{ theme.name }}
-            </span>
-            <span class="text-sm text-gray-11">
-              {{ activeThemeId() === theme.$id ? 'Em uso' : 'Clique para
-              equipar' }}
-            </span>
-          </div>
-        </button>
-        }
-      </div>
-
-      @if (unlockedThemes().length === 0) {
-      <div class="border border-gray-6 bg-gray-1 p-4 text-gray-11">
-        Você não possui nenhum tema desbloqueado. Visite a
-        <a routerLink="/loja" class="text-blue-11 hover:underline">Z Shop</a>
-        para comprar novos temas.
-      </div>
-      } }
-    </div>
-  </section>
-
-  <app-profile-sharing class="block border-t-8 border-gray-6" />
-
-  <header class="p-4 border-t-8 border-b border-gray-6">
-    <h2 class="text-2xl">Zona de risco</h2>
-  </header>
-
-  <section class="p-4 flex flex-col bg-danger-bg">
-    <h4 class="font-medium text-lg mb-2 w-full">Excluir minha conta</h4>
-    <span class="text-gray-11">
-      Ao excluir sua conta todos os seus dados e registros serão perdidos.
-    </span>
-
-    <div class="flex items-end justify-between gap-4">
-      <button
-        class="ui-destructive-btn whitespace-nowrap max-md:w-full mt-4 ml-auto"
-        (click)="openDialog('profileDeletion')"
-      >
+  <section class="border-t border-gray-6" aria-labelledby="account-danger">
+    <ui-section-header
+      headingId="account-danger"
+      tone="danger"
+      title="Zona de risco"
+      description="Apaga seus dados e registros. Não dá para desfazer."
+    />
+    <div class="flex px-4 pb-4">
+      <button class="ui-destructive-btn max-md:w-full md:ml-auto" (click)="openDialog('profileDeletion')">
         Excluir minha conta
       </button>
     </div>
   </section>
+  </div>
+  }
+  @case ('notificacoes') {
+  <div role="tabpanel" aria-labelledby="tab-notificacoes" class="animate-fade-in-slide">
+    <app-notification-preferences id="notificacoes" class="block" />
+  </div>
+  }
+  @case ('privacidade') {
+  <div role="tabpanel" aria-labelledby="tab-privacidade" class="animate-fade-in-slide">
+    <app-profile-sharing class="block" />
+    <app-blocked-profiles class="block" />
+  </div>
+  }
+  @case ('convites') {
+  <div role="tabpanel" aria-labelledby="tab-convites" class="animate-fade-in-slide">
+    <app-profile-invite-card class="block border-b border-gray-6" />
+    <section class="p-4">
+      <a routerLink="/fundador" class="ui-secondary-btn w-full justify-center">Ver minha insígnia de fundador <i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
+    </section>
+  </div>
+  }
+  }
 </main>
 
 <!-- Caixa de dialógo primária da página -->
@@ -401,21 +385,20 @@
       variant="secondary"
       name="password"
       [formControl]="password"
-      placeholder="Informe sua senha"
+      placeholder="Sua senha"
       required
     ></ui-input>
     } @else {
     <div class="mt-6 p-4 border border-warning-line bg-warning-bg">
       <p>
-        Sua conta será <strong>permanentemente excluída</strong>. todos os seus
-        dados e conquistas no Zetho serão perdidos sem possibilidade de
-        recuperação.
+        Sua conta será <strong>excluída para sempre</strong>, com todos os seus
+        dados e conquistas.
       </p>
     </div>
 
     <div class="mt-4">
       <p class="font-medium text-gray-11 mb-2 uppercase text-xs tracking-wider">
-        Seus registros atuais:
+        O que você perde:
       </p>
       <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <li class="flex items-center gap-2 p-2 rounded-lg border border-gray-6">

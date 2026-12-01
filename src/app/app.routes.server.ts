@@ -145,6 +145,41 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Server,
     headers: EDGE_CACHE_5_MIN,
   },
+  // Reviews com spoiler saem do servidor recolhidas: o texto não entra no HTML.
+  {
+    path: 'player/:gamertag/reviews',
+    renderMode: RenderMode.Server,
+    headers: EDGE_CACHE_5_MIN,
+  },
+  {
+    path: 'player/:gamertag/conquistas',
+    renderMode: RenderMode.Server,
+    headers: EDGE_CACHE_5_MIN,
+  },
+  // As anotações pessoais do diário só são buscadas no navegador, pelo dono:
+  // nunca entram no HTML cacheado na borda.
+  {
+    path: 'player/:gamertag/diario',
+    renderMode: RenderMode.Server,
+    headers: EDGE_CACHE_5_MIN,
+  },
+  {
+    path: 'player/:gamertag/estatisticas',
+    renderMode: RenderMode.Server,
+    headers: EDGE_CACHE_5_MIN,
+  },
+  {
+    path: 'player/:gamertag/retrospectiva',
+    renderMode: RenderMode.Server,
+    status: 301,
+    headers: { 'Cache-Control': 'no-store' },
+  },
+  {
+    path: 'player/:gamertag/retrospectiva/:ano',
+    renderMode: RenderMode.Server,
+    status: 301,
+    headers: { 'Cache-Control': 'no-store' },
+  },
   {
     path: 'zcoins/leaderboard/weekly',
     renderMode: RenderMode.Server,
@@ -171,6 +206,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Client },
   { path: 'changelog', renderMode: RenderMode.Client },
   { path: 'entrar', renderMode: RenderMode.Client },
+  { path: 'entrar/oauth', renderMode: RenderMode.Client },
+  { path: 'entrar/gamertag', renderMode: RenderMode.Client },
   { path: 'registrar', renderMode: RenderMode.Client },
   { path: 'recuperar-senha', renderMode: RenderMode.Client },
   { path: 'redefinir-senha', renderMode: RenderMode.Client },

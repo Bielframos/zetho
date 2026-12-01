@@ -115,7 +115,7 @@ describe('OnboardingPage', () => {
     expect(page.results().length).toBe(1);
   });
 
-  it('renders the actual saved status when dynamic options are first created', () => {
+  it('renders saved statuses on the covers and keeps them reachable by keyboard', () => {
     const fixture = TestBed.createComponent(OnboardingPage);
     spyOn(fixture.componentInstance, 'ngOnInit').and.resolveTo();
     const wishlisted = {
@@ -124,25 +124,125 @@ describe('OnboardingPage', () => {
     } as GameWithEntry;
     fixture.componentInstance.results.set([
       wishlisted,
-      { ...game, $id: 'new' },
+      { ...game, $id: 'new', name: 'New game' },
     ]);
     fixture.detectChanges();
-    const result = fixture.nativeElement.querySelector(
-      '#result-g1',
-    ) as HTMLSelectElement;
-    expect(result.value).toBe('wishlist');
-    expect(result.selectedOptions[0].textContent?.trim()).toBe('Quero jogar');
-    expect(
-      (fixture.nativeElement.querySelector('#result-new') as HTMLSelectElement)
-        .value,
-    ).toBe('');
-    fixture.componentInstance.marked.set(new Map([['g1', wishlisted]]));
-    fixture.detectChanges();
-    const saved = fixture.nativeElement.querySelector(
-      '#saved-g1',
-    ) as HTMLSelectElement;
-    expect(saved.value).toBe('wishlist');
+    const el = fixture.nativeElement as HTMLElement;
+    const saved = el.querySelector('#cover-g1') as HTMLButtonElement;
+    const fresh = el.querySelector('#cover-new') as HTMLButtonElement;
+    expect(saved.tagName).toBe('BUTTON');
+    expect(saved.getAttribute('aria-pressed')).toBe('true');
+    expect(saved.textContent).toContain('Quero jogar');
+    expect(fresh.getAttribute('aria-pressed')).toBe('false');
+    expect(fresh.disabled).toBeFalse();
+    expect(el.querySelector('#cover-hint-new')?.textContent).toContain(
+      'marcar como Zerei',
+    );
+    const radios = el.querySelectorAll<HTMLInputElement>(
+      'input[type="radio"][name="onboarding-status"]',
+    );
+    expect(Array.from(radios).map((r) => r.value)).toEqual([
+      'completed',
+      'playing',
+      'wishlist',
+    ]);
+    expect(el.querySelector('select')).toBeNull();
     fixture.destroy();
+  });
+
+  it('marks a game with a single tap using the active status', async () => {
+    const fixture = TestBed.createComponent(OnboardingPage);
+    spyOn(fixture.componentInstance, 'ngOnInit').and.resolveTo();
+    const component = fixture.componentInstance;
+    component.results.set([game]);
+    fixture.detectChanges();
+    const radio = fixture.nativeElement.querySelector(
+      'input[value="playing"]',
+    ) as HTMLInputElement;
+    radio.click();
+    (fixture.nativeElement.querySelector('#cover-g1') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(entries.createEntryLog).toHaveBeenCalledOnceWith('me', 'g1', null, {
+      status: 'playing',
+    });
+    expect(component.statusFor(game)).toBe('playing');
+    expect(component.announcement()).toBe('A game salvo como Jogando.');
+    fixture.destroy();
+  });
+
+  it('changes the status with another active status and removes it on a repeated tap', async () => {
+    await page.toggleGame(game);
+    expect(page.statusFor(game)).toBe('completed');
+    page.selectStatus('wishlist');
+    entries.getEntry.and.resolveTo({ status: 'completed' });
+    await page.toggleGame(page.results()[0] ?? game);
+    expect(entries.createEntryLog.calls.mostRecent().args[3]).toEqual({
+      status: 'wishlist',
+    });
+    expect(page.statusFor(game)).toBe('wishlist');
+    entries.getEntry.and.resolveTo({ status: 'wishlist' });
+    await page.toggleGame(game);
+    expect(entries.createEntryLog.calls.mostRecent().args[3]).toEqual({
+      status: null,
+    });
+    expect(page.markedCount()).toBe(0);
+    expect(page.announcement()).toBe('A game removido da estante.');
+  });
+
+  it('removes a saved game from the shelf strip', async () => {
+    await page.toggleGame(game);
+    entries.getEntry.and.resolveTo({ status: 'completed' });
+    await page.removeGame(page.markedList()[0]);
+    expect(entries.createEntryLog.calls.mostRecent().args[3]).toEqual({
+      status: null,
+    });
+    expect(page.markedCount()).toBe(0);
+  });
+
+  it('only accepts unreleased games as wishlist', async () => {
+    const future = new Date();
+    future.setFullYear(future.getFullYear() + 1);
+    const unreleased = {
+      $id: 'g7',
+      name: 'Soon',
+      releaseDate: future.toISOString(),
+      releaseYear: String(future.getFullYear()),
+    } as GameWithEntry;
+    expect(page.coverAction(unreleased)).toBe('blocked');
+    await page.toggleGame(unreleased);
+    expect(entries.createEntryLog).not.toHaveBeenCalled();
+    expect(page.announcement()).toContain('ainda não foi lançado');
+    page.selectStatus('wishlist');
+    expect(page.coverAction(unreleased)).toBe('add');
+    await page.toggleGame(unreleased);
+    expect(entries.createEntryLog).toHaveBeenCalledOnceWith('me', 'g7', null, {
+      status: 'wishlist',
+    });
+  });
+
+  it('does not announce a save that failed', async () => {
+    entries.createEntryLog.and.rejectWith(new Error('offline'));
+    await page.toggleGame(game);
+    expect(page.announcement()).toBe('');
+    expect(page.markedCount()).toBe(0);
+    expect(page.actionError()).toContain('Não foi possível');
+  });
+
+  it('remembers the active status in the resume draft', async () => {
+    page.selectStatus('wishlist');
+    expect(JSON.parse(localStorage.getItem(key)!).status).toBe('wishlist');
+    const next = TestBed.runInInjectionContext(() => new OnboardingPage());
+    await next.restore();
+    expect(next.activeStatus()).toBe('wishlist');
+    localStorage.setItem(
+      key,
+      JSON.stringify({ step: 1, games: [], status: 'dropped' }),
+    );
+    const invalid = TestBed.runInInjectionContext(() => new OnboardingPage());
+    await invalid.restore();
+    expect(invalid.activeStatus()).toBe('completed');
+    next.ngOnDestroy();
+    invalid.ngOnDestroy();
   });
 
   it('saves the chosen status and removes it on the server, preserving unrelated attributes', async () => {

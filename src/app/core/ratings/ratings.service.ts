@@ -10,6 +10,8 @@ export interface RatingRow {
   rating: number;
   title?: string;
   content?: string;
+  /** Ausente em reviews antigas ou em APIs sem a marcação: tratar como `false`. */
+  containsSpoilers?: boolean | null;
   $createdAt: string;
   $updatedAt: string;
   profile?: {
@@ -44,6 +46,8 @@ export interface RatingFeedRow extends RatingRow {
   game: RatingFeedGame | null;
   author: RatingFeedAuthor | null;
 }
+
+export type ProfileRatingsSort = 'recent' | 'top';
 
 export interface RatingsFeedResponse {
   items: RatingFeedRow[];
@@ -80,7 +84,11 @@ export class RatingsService {
 
   async getRatings(gameId: string, page = 1, pageSize = 10): Promise<RatingsListResponse> {
     const url = new URL(`ratings/${gameId}?page=${page}&pageSize=${pageSize}`, environment.zethoApiEndpoint);
-    const response = await fetch(url.toString());
+    // Com sessão, a API deixa de fora reviews de perfis bloqueados.
+    const headers = this.authStore.isAuthenticated()
+      ? await this.getAuthHeaders()
+      : undefined;
+    const response = await fetch(url.toString(), { headers });
 
     if (!response.ok) {
       throw new Error(`Failed to fetch ratings: ${response.statusText}`);
@@ -94,10 +102,42 @@ export class RatingsService {
     url.searchParams.set('page', String(page));
     url.searchParams.set('pageSize', String(pageSize));
 
-    const response = await fetch(url.toString());
+    // Com sessão, a API deixa de fora reviews de perfis bloqueados.
+    const headers = this.authStore.isAuthenticated()
+      ? await this.getAuthHeaders()
+      : undefined;
+    const response = await fetch(url.toString(), { headers });
 
     if (!response.ok) {
       throw new Error(`Failed to fetch ratings feed: ${response.statusText}`);
+    }
+
+    return await response.json();
+  }
+
+  /** Reviews (com título ou texto) de um perfil, para a aba Reviews. */
+  async getProfileRatings(
+    profileId: string,
+    page = 1,
+    pageSize = 12,
+    sort: ProfileRatingsSort = 'recent',
+  ): Promise<RatingsFeedResponse> {
+    const url = new URL(
+      `ratings/profile/${encodeURIComponent(profileId)}`,
+      environment.zethoApiEndpoint,
+    );
+    url.searchParams.set('page', String(page));
+    url.searchParams.set('pageSize', String(pageSize));
+    url.searchParams.set('sort', sort);
+
+    // Com sessão, a API deixa de fora perfis bloqueados.
+    const headers = this.authStore.isAuthenticated()
+      ? await this.getAuthHeaders()
+      : undefined;
+    const response = await fetch(url.toString(), { headers });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch profile ratings: ${response.statusText}`);
     }
 
     return await response.json();
@@ -120,7 +160,12 @@ export class RatingsService {
 
   async upsertRating(
     gameId: string,
-    payload: { rating: number; title?: string; content?: string },
+    payload: {
+      rating: number;
+      title?: string;
+      content?: string;
+      containsSpoilers?: boolean;
+    },
   ): Promise<RatingRow> {
     const url = new URL(`ratings/${gameId}`, environment.zethoApiEndpoint);
     const headers = await this.getAuthHeaders();

@@ -54,3 +54,40 @@ describe('UiInput form values', () => {
     expect(fixture.componentInstance.field.touched).toBeTrue();
   });
 });
+
+@Component({
+  imports: [UiInput, ReactiveFormsModule],
+  template:
+    '<ui-input label="Senha" name="pw" type="password" revealable [formControl]="field" />',
+})
+class PasswordForm {
+  field = new FormControl('segredo123');
+}
+
+describe('UiInput password reveal', () => {
+  it('toggles the password visibility without losing the typed value', () => {
+    const fixture = TestBed.createComponent(PasswordForm);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('input') as HTMLInputElement;
+    const toggle = el.querySelector('button') as HTMLButtonElement;
+    expect(input.type).toBe('password');
+    expect(toggle.getAttribute('aria-label')).toBe('Mostrar senha');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.type).toBe('button');
+    toggle.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('text');
+    expect(input.value).toBe('segredo123');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    toggle.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('password');
+  });
+
+  it('does not add a reveal button unless requested', () => {
+    const fixture = TestBed.createComponent(InputForm);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+  });
+});

@@ -13,6 +13,72 @@
       <i class="ph ph-x text-lg" aria-hidden="true"></i>
     </a>
   </header>
+  @if (compat(); as index) {
+  <section class="border-b border-gray-6 p-4" aria-labelledby="compat-title">
+    @if (index.status === 'ready') {
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h2 id="compat-title" class="text-sm text-gray-11">Compatibilidade</h2>
+        <p class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="text-5xl font-medium leading-none tabular-nums text-gray-12">{{ index.score }}%</span>
+          <span class="text-gray-12">{{ index.label }}</span>
+        </p>
+        <p class="mt-2 text-sm text-gray-11">
+          {{ index.commonGames }} {{ index.commonGames === 1 ? 'jogo' : 'jogos' }} em comum
+          · {{ index.commonRated }} {{ index.commonRated === 1 ? 'nota comparada' : 'notas comparadas' }}
+        </p>
+      </div>
+      @if (shareData()) {
+      <button
+        type="button"
+        class="ui-ghost-btn min-h-11 min-w-11 shrink-0"
+        data-size="icon"
+        aria-label="Compartilhar compatibilidade"
+        (click)="openShare()"
+      >
+        <i class="ph ph-share-network text-lg" aria-hidden="true"></i>
+      </button>
+      }
+    </div>
+    <details class="group mt-3 text-sm text-gray-11">
+      <summary class="inline-flex cursor-pointer list-none items-center gap-1 rounded text-blue-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
+        Como calculamos
+        <i class="ph ph-caret-down transition-transform group-open:rotate-180" aria-hidden="true"></i>
+      </summary>
+      <ul class="mt-2 flex flex-col gap-1">
+        @if (index.agreement !== null) {
+        <li>
+          40% vem dos jogos em comum: {{ index.commonGames }} de {{ index.libraryBase }}
+          (a menor biblioteca, contando no mínimo 10) = {{ index.overlap }}%.
+        </li>
+        <li>
+          60% vem das notas: nos {{ index.commonRated }} jogos que os dois avaliaram, a diferença média é de
+          {{ formatGap(index.averageGap ?? 0) }} {{ index.averageGap === 1 ? 'estrela' : 'estrelas' }}, o que dá
+          {{ index.agreement }}% de proximidade.
+        </li>
+        } @else {
+        <li>
+          Jogos em comum: {{ index.commonGames }} de {{ index.libraryBase }}
+          (a menor biblioteca, contando no mínimo 10) = {{ index.overlap }}%.
+        </li>
+        <li>As notas entram no cálculo a partir de 3 jogos avaliados pelos dois.</li>
+        }
+      </ul>
+    </details>
+    } @else {
+    <h2 id="compat-title" class="text-sm text-gray-11">Compatibilidade</h2>
+    <p class="mt-1 text-gray-12">Poucos jogos em comum para calcular</p>
+    <p class="mt-1 text-sm text-gray-11">
+      @if (index.commonGames === 0) {
+        Vocês ainda não têm jogos em comum.
+      } @else {
+        Vocês têm {{ index.commonGames }} {{ index.commonGames === 1 ? 'jogo' : 'jogos' }} em comum.
+      }
+      O índice aparece a partir de {{ index.needed }}.
+    </p>
+    }
+  </section>
+  }
   <nav
     aria-label="Visões da comparação"
     class="flex overflow-x-auto border-b border-gray-6"
@@ -173,4 +239,7 @@
     </button>
   </nav>
   } }
+  @if (shareData(); as card) {
+  <ui-share-modal [data]="card" />
+  }
 </section>

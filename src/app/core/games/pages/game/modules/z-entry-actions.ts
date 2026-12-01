@@ -1,57 +1,23 @@
-import { NgClass } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { GameController } from '../../../game.controller';
-import { ZEntry } from '../../../../zEntries/zEntries.types';
+import { GameRow } from '../../../game.types';
+import { UiStatusPicker, PickerStatus } from '../../../../zEntries/status-picker/status-picker';
+import { EntryLogSheet } from '../../../../zEntries/entry-log/entry-log-sheet.service';
+import {
+  EntryLogPlayedStatus,
+  PLAYED_STATUSES,
+} from '../../../../zEntries/entry-log/entry-log.types';
 
 @Component({
   selector: 'ui-z-entry-actions',
   standalone: true,
-  imports: [NgClass],
+  imports: [UiStatusPicker],
   template: `
-    <div
-      class="grid w-full auto-rows-auto divide-x grid-cols-4 divide-gray-6 animate-fade-in-slide md:h-full"
-    >
-      @for (action of actions; track action.key) {
-        <button
-          (click)="onStatusAction(action.key)"
-          [disabled]="isCoolingDown"
-          class="flex w-full cursor-pointer flex-col items-center justify-center gap-2 px-2 py-4 text-sm transition-colors md:text-md"
-          [ngClass]="[
-            action.key === controller.zEntry()?.status
-              ? activeClasses[action.key]
-              : inactiveClasses[action.key],
-          ]"
-        >
-          @switch (action.key) {
-            @case ('completed') {
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M14.7695 1.84668H18.4619V3.69238H20.3076V5.53809H22.1543V9.23047H24V14.7695H22.1543V18.4619H20.3076V20.3076H18.4619V22.1543H14.7695V24H9.23047V22.1543H5.53809V20.3076H3.69238V18.4619H1.8457V14.7695H0V9.23047H1.8457V5.53809H3.69238V3.69238H5.53809V1.84668H9.23047V0H14.7695V1.84668ZM5.53809 4.61523V8.30762H12.9229V10.1543H11.0771V12H9.23047V13.8457H7.38477V15.6924H5.53809V19.3848H18.4619V15.6924H12.9229V13.8457H14.7695V12H16.6152V10.1543H18.4619V4.61523H5.53809Z"
-                  fill="currentcolor"
-                />
-              </svg>
-            }
-            @case ('backlog') {
-              <i class="ph-fill ph-books"></i>
-            }
-            @case ('playing') {
-              <i class="ph-fill ph-game-controller"></i>
-            }
-            @case ('dropped') {
-              <i class="ph-fill ph-x-circle"></i>
-            }
-          }
-
-          {{ action.label }}
-        </button>
-      }
-    </div>
+    <ui-status-picker
+      [status]="controller.zEntry()?.status"
+      [busy]="isCoolingDown"
+      (picked)="onStatusAction($event)"
+    />
   `,
   host: {
     class: 'block w-full',
@@ -60,46 +26,58 @@ import { ZEntry } from '../../../../zEntries/zEntries.types';
 export class UiZEntryActions {
   controller = inject(GameController);
 
-  actions: {
-    key: Exclude<ZEntry['status'], 'wishlist' | null | undefined>;
-    label: string;
-    icon?: string;
-  }[] = [
-    { key: 'completed', label: 'Zerei' },
-    { key: 'backlog', label: 'Biblioteca', icon: 'ph-fill ph-books' },
-    { key: 'playing', label: 'Jogando', icon: 'ph-fill ph-game-controller' },
-    { key: 'dropped', label: 'Dropei', icon: 'ph-fill ph-x-circle' },
-  ];
-
-  activeClasses = {
-    completed: 'bg-blue-9 text-white hover:bg-blue-10',
-    backlog:
-      'bg-success-bg text-success hover:text-success hover:bg-transparent',
-    playing:
-      'bg-info-bg text-info hover:text-info hover:bg-transparent',
-    dropped: 'bg-danger-bg text-danger hover:text-danger hover:bg-transparent',
-  };
-
-  inactiveClasses = {
-    completed: 'text-gray-11 hover:bg-blue-9 hover:text-white',
-    backlog: 'text-gray-11 hover:text-success hover:bg-success-bg',
-    playing: 'text-gray-11 hover:text-info hover:bg-info-bg',
-    dropped: 'text-gray-11 hover:text-danger hover:bg-danger-bg',
-  };
-
   isCoolingDown = false;
   cooldownDurationMs = 1500;
+  private sheet = inject(EntryLogSheet);
 
-  onStatusAction(
-    actionKey: Exclude<ZEntry['status'], 'wishlist' | null | undefined>,
-  ) {
+  onStatusAction(actionKey: PickerStatus) {
     if (this.isCoolingDown) return;
 
     this.isCoolingDown = true;
-    this.controller.handleEntry({ action: 'updateStatus', value: actionKey });
+    const game = this.controller.game();
+    // Só Zerei/Jogando/Dropei ao marcar (não ao desmarcar) oferecem a folha.
+    const offersSheet =
+      PLAYED_STATUSES.includes(actionKey as EntryLogPlayedStatus) &&
+      this.controller.zEntry()?.status !== actionKey;
+    // O status é salvo com um toque, como sempre; a folha vem depois e é opcional.
+    void this.controller
+      .handleEntry({ action: 'updateStatus', value: actionKey })
+      .then(() => {
+        if (
+          offersSheet &&
+          game &&
+          this.controller.game()?.$id === game.$id &&
+          this.controller.zEntry()?.status === actionKey
+        )
+          void this.openSheet(game);
+      });
 
     window.setTimeout(() => {
       this.isCoolingDown = false;
     }, this.cooldownDurationMs);
+  }
+
+  private async openSheet(game: GameRow) {
+    const result = await this.sheet.open(game, {
+      entry: this.controller.zEntry(),
+    });
+    const current = this.controller.zEntry();
+    if (
+      this.controller.game()?.$id !== game.$id ||
+      !current ||
+      !result.detailsSaved ||
+      !result.entry
+    ) {
+      if (result.rating != null && this.controller.game()?.$id === game.$id)
+        void this.controller.refreshGameRating();
+      return;
+    }
+    // Só os detalhes do diário vêm da folha; o status continua o da página.
+    this.controller.zEntry.set({
+      ...current,
+      ...result.entry,
+      status: current.status,
+    });
+    if (result.rating != null) void this.controller.refreshGameRating();
   }
 }

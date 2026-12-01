@@ -96,8 +96,13 @@
     </button>
   </div>
 
-  <tiptap-editor
-    class="tiptap-content"
-    [editor]="editor"
-  ></tiptap-editor>
+  <div class="relative">
+    @if (placeholder && editor.isEmpty) {
+      <p class="tiptap-placeholder" aria-hidden="true">{{ placeholder }}</p>
+    }
+    <tiptap-editor
+      class="tiptap-content"
+      [editor]="editor"
+    ></tiptap-editor>
+  </div>
 </div>

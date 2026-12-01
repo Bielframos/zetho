@@ -32,6 +32,14 @@ import { RichTextEditorComponent } from '../../../../shared/ui/rich-text-editor/
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
 import { ForumService } from '../../forum.service';
+import { ReportAction } from '../../../../shared/app/safety/report-action';
+import {
+  checkForumContent,
+  FORUM_POST_MAX_LENGTH,
+  FORUM_REPLY_MAX_LENGTH,
+  ForumLengthCounter,
+  forumPlainText,
+} from '../../forum-limits';
 import {
   ForumPostDetailResponse,
   ForumPostItem,
@@ -59,6 +67,8 @@ export interface NestedReplyBucket {
     RelativeTimePipe,
     RichTextEditorComponent,
     UiLoading,
+    ForumLengthCounter,
+    ReportAction,
   ],
   templateUrl: './forum-post.html',
 })
@@ -128,26 +138,28 @@ export class ForumPostPage implements OnDestroy {
     ]),
   );
 
-  readonly rootReplyTextLength = computed(
-    () => this.extractPlainText(this.rootReplyContent()).length,
+  readonly rootReplyCheck = computed(() =>
+    checkForumContent(this.rootReplyContent(), FORUM_REPLY_MAX_LENGTH),
   );
 
-  readonly canSubmitRootReply = computed(() => {
-    const len = this.rootReplyTextLength();
-    return !this.submittingRootReply() && len >= 3 && len <= 4000;
-  });
-
-  readonly inlineReplyTextLength = computed(
-    () => this.extractPlainText(this.inlineReplyContent()).length,
+  readonly canSubmitRootReply = computed(
+    () => !this.submittingRootReply() && this.rootReplyCheck().valid,
   );
 
-  readonly canSubmitInlineReply = computed(() => {
-    const len = this.inlineReplyTextLength();
-    return !this.submittingInlineReply() && len >= 3 && len <= 4000;
-  });
+  readonly inlineReplyCheck = computed(() =>
+    checkForumContent(this.inlineReplyContent(), FORUM_REPLY_MAX_LENGTH),
+  );
 
-  readonly editTextLength = computed(
-    () => this.extractPlainText(this.editContent()).length,
+  readonly canSubmitInlineReply = computed(
+    () => !this.submittingInlineReply() && this.inlineReplyCheck().valid,
+  );
+
+  readonly editPostCheck = computed(() =>
+    checkForumContent(this.editContent(), FORUM_POST_MAX_LENGTH),
+  );
+
+  readonly editReplyCheck = computed(() =>
+    checkForumContent(this.editContent(), FORUM_REPLY_MAX_LENGTH),
   );
 
   constructor() {
@@ -349,7 +361,9 @@ export class ForumPostPage implements OnDestroy {
         content,
       });
 
-      void this.zCoinsService.applyInput('engaged').catch(() => undefined);
+      void this.zCoinsService
+        .applyInput('engaged', created.$id)
+        .catch(() => undefined);
 
       const newReply = this.buildLocalReplyItem(created, post, 1, post.$id);
       this.requestGeneration += 1;
@@ -406,7 +420,9 @@ export class ForumPostPage implements OnDestroy {
         content,
       });
 
-      void this.zCoinsService.applyInput('engaged').catch(() => undefined);
+      void this.zCoinsService
+        .applyInput('engaged', created.$id)
+        .catch(() => undefined);
 
       const nextDepth = Math.min(3, (parent.depth ?? 1) + 1);
       const newReply = this.buildLocalReplyItem(
@@ -471,9 +487,8 @@ export class ForumPostPage implements OnDestroy {
 
   canSaveEdit(isRootPost: boolean): boolean {
     if (this.savingEdit()) return false;
-    const textLen = this.editTextLength();
-    const maxLen = isRootPost ? 8000 : 4000;
-    if (textLen < 3 || textLen > maxLen) return false;
+    const check = isRootPost ? this.editPostCheck() : this.editReplyCheck();
+    if (!check.valid) return false;
     if (isRootPost) {
       const titleLen = this.editTitle().trim().length;
       if (titleLen < 3 || titleLen > 255) return false;
@@ -1117,10 +1132,6 @@ export class ForumPostPage implements OnDestroy {
   }
 
   private extractPlainText(value: string): string {
-    return value
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    return forumPlainText(value);
   }
 }
