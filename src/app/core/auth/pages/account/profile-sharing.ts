@@ -1,49 +1,54 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { UiCheckbox } from '../../../../shared/ui/checkbox';
+import { UiSectionHeader } from '../../../../shared/ui/section-header';
 import { SocialApi } from '../../../../shared/infra/social-api';
 import { AuthStore } from '../../auth.store';
 
 @Component({
   selector: 'app-profile-sharing',
   standalone: true,
-  imports: [UiCheckbox, FormsModule],
-  template: `<section class="border-b border-gray-6 p-4">
-    @if (loaded()) {
-      <ui-checkbox
-        name="profile-sharing"
-        [ngModel]="allowed()"
-        (ngModelChange)="allowed.set($event)"
-        label="Autorizo a divulgação do meu perfil nas redes do Zetho"
-        description="Podemos compartilhar sua gamertag, foto e link do perfil. A autorização é opcional e pode ser retirada aqui. Sua insígnia de fundador permanece com você."
-      />
-      <button
-        type="button"
-        class="ui-secondary-btn mt-4"
-        [disabled]="saving()"
-        (click)="save()"
-      >
-        {{ saving() ? 'Salvando…' : 'Salvar autorização' }}
-      </button>
-    } @else if (!error()) {
-      <p class="text-sm text-gray-11" role="status">Carregando autorização…</p>
-    }
-    @if (error()) {
-      <p class="mt-2 text-sm text-danger" role="alert">{{ error() }}</p>
-    }
-    @if (error() && !loaded()) {
-      <button type="button" class="ui-secondary-btn mt-2" (click)="load()">
-        Tentar novamente
-      </button>
-    }
-    @if (saved()) {
-      <p class="mt-2 text-sm text-success" role="status">
-        Autorização atualizada.
-      </p>
-    }
+  imports: [UiCheckbox, UiSectionHeader, FormsModule],
+  template: `<section class="border-b border-gray-6" aria-labelledby="privacy-sharing">
+    <ui-section-header headingId="privacy-sharing" title="Divulgação" />
+    <div class="px-4 pb-4">
+      @if (loaded()) {
+        <ui-checkbox
+          name="profile-sharing"
+          [ngModel]="allowed()"
+          (ngModelChange)="allowed.set($event)"
+          label="Divulgar meu perfil nas redes do Zetho"
+          description="Podemos mostrar sua gamertag, foto e link. Opcional; você retira quando quiser."
+        />
+        <div class="mt-4 flex items-center justify-end gap-3">
+          @if (error()) {
+            <p class="text-sm text-danger" role="alert">{{ error() }}</p>
+          }
+          @if (saved()) {
+            <p class="text-sm text-success" role="status">Salvo.</p>
+          }
+          <button
+            type="button"
+            class="ui-secondary-btn"
+            [disabled]="saving()"
+            (click)="save()"
+          >
+            {{ saving() ? 'Salvando…' : 'Salvar' }}
+          </button>
+        </div>
+      } @else if (!error()) {
+        <p class="text-sm text-gray-11" role="status">Carregando…</p>
+      } @else {
+        <p class="text-sm text-danger" role="alert">{{ error() }}</p>
+        <button type="button" class="ui-secondary-btn mt-2" (click)="load()">
+          Tentar novamente
+        </button>
+      }
+    </div>
   </section>`,
 })
 export class ProfileSharing {
+  // Seção Divulgação de Minha conta › Privacidade.
   private readonly api = inject(SocialApi);
   private readonly auth = inject(AuthStore);
   allowed = signal(false);
@@ -77,7 +82,7 @@ export class ProfileSharing {
       this.loaded.set(true);
     } catch {
       if (generation === this.generation)
-        this.error.set('Não foi possível carregar sua autorização.');
+        this.error.set('Não foi possível carregar.');
     }
   }
   async save() {
@@ -97,7 +102,7 @@ export class ProfileSharing {
       if (generation === this.generation) this.saved.set(true);
     } catch {
       if (generation === this.generation)
-        this.error.set('Não foi possível salvar. Tente novamente.');
+        this.error.set('Não foi possível salvar. Tente de novo.');
     } finally {
       this.saving.set(false);
     }

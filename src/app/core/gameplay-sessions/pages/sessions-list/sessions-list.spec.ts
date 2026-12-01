@@ -62,4 +62,31 @@ describe('SessionsListPage deep links', () => {
     page.openCreateModal();
     expect(page.isCreateModalOpen()).toBeTrue();
   });
+
+  it('troca entre próximas e passadas recarregando a lista uma vez', () => {
+    const params = new BehaviorSubject(convertToParamMap({}));
+    const sessionsService = {
+      timeframe: signal<'upcoming' | 'past'>('upcoming'),
+      loadSessions: jasmine.createSpy('loadSessions').and.resolveTo(),
+      loadMore: jasmine.createSpy('loadMore').and.resolveTo(),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: GameplaySessionsService, useValue: sessionsService },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: params.asObservable() },
+        },
+      ],
+    });
+
+    const page = TestBed.runInInjectionContext(() => new SessionsListPage());
+    page.setTimeframe('past');
+    page.setTimeframe('past');
+    page.loadMore();
+
+    expect(sessionsService.timeframe()).toBe('past');
+    expect(sessionsService.loadSessions).toHaveBeenCalledTimes(1);
+    expect(sessionsService.loadMore).toHaveBeenCalledTimes(1);
+  });
 });

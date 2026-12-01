@@ -30,6 +30,12 @@
     </div>
     }
 
+    <app-oauth-buttons
+      origin="/registrar"
+      [campaign]="campaignId"
+      [invite]="form.controls.inviteCode.value || null"
+    />
+
     <form
       [formGroup]="form"
       (ngSubmit)="submit()"
@@ -37,26 +43,6 @@
       [attr.aria-busy]="isSubmitting()"
       novalidate
     >
-      <div>
-        <ui-input
-          label="Nome"
-          type="text"
-          name="name"
-          placeholder="Seu nome completo"
-          autocomplete="name"
-          formControlName="name"
-          variant="secondary"
-          required
-          [invalid]="form.controls.name.invalid && form.controls.name.touched"
-          [describedBy]="form.controls.name.invalid && form.controls.name.touched ? 'register-name-error' : null"
-        />
-        @if (form.controls.name.invalid && form.controls.name.touched) {
-        <p id="register-name-error" class="mt-2 px-4 text-xs text-danger">
-          Informe seu nome completo.
-        </p>
-        }
-      </div>
-
       <div>
         <ui-input
           label="Gamertag"
@@ -70,36 +56,10 @@
           [invalid]="gamertag.invalid && gamertag.touched"
           describedBy="register-gamertag-help"
         />
-        <div
+        <app-gamertag-help
           id="register-gamertag-help"
-          class="mt-2 px-4 text-xs leading-5"
-          aria-live="polite"
-        >
-          @if (gamertag.pending) {
-          <p class="flex items-center gap-2 text-gray-11">
-            <ui-loading [inline]="true" size="sm" /> Verificando
-            disponibilidade…
-          </p>
-          } @else if (gamertag.touched && gamertag.errors?.['gamertagTaken']) {
-          <p class="text-danger">Essa gamertag já está em uso. Tente outra.</p>
-          } @else if (gamertag.touched &&
-          gamertag.errors?.['gamertagCheckFailed']) {
-          <p class="text-danger">
-            Não foi possível verificar a gamertag. Edite o campo e tente
-            novamente.
-          </p>
-          } @else if (gamertag.invalid && gamertag.touched) {
-          <p class="text-danger">
-            Use pelo menos 3 caracteres: letras, números ou _.
-          </p>
-          } @else if (gamertag.valid && gamertag.dirty) {
-          <p class="text-success">Gamertag disponível.</p>
-          } @else {
-          <p class="text-gray-11">
-            Como você aparece no Zetho. Use letras, números ou _.
-          </p>
-          }
-        </div>
+          [control]="gamertag"
+        />
       </div>
 
       <div>
@@ -117,7 +77,9 @@
         />
         @if (form.controls.email.invalid && form.controls.email.touched) {
         <p id="register-email-error" class="mt-2 px-4 text-xs text-danger">
-          Informe um e-mail válido.
+          {{ serverError('email') ?? (form.controls.email.hasError('required')
+          ? 'Informe seu e-mail.' : 'Informe um e-mail válido, como
+          voce@exemplo.com.') }}
         </p>
         }
       </div>
@@ -132,6 +94,7 @@
           formControlName="password"
           variant="secondary"
           required
+          revealable
           [invalid]="form.controls.password.invalid && form.controls.password.touched"
           describedBy="register-password-help"
         />
@@ -140,31 +103,34 @@
           class="mt-2 px-4 text-xs"
           [class]="form.controls.password.invalid && form.controls.password.touched ? 'text-danger' : 'text-gray-11'"
         >
-          Use pelo menos 8 caracteres.
+          {{ form.controls.password.touched && serverError('password')
+          ? serverError('password') : form.controls.password.touched &&
+          form.controls.password.hasError('required') ? 'Crie uma senha com
+          pelo menos 8 caracteres.' : 'Use pelo menos 8 caracteres.' }}
         </p>
       </div>
 
       <div>
         <ui-input
-          label="Confirmar senha"
-          type="password"
-          placeholder="Repita sua senha"
-          name="confirmPassword"
-          autocomplete="new-password"
-          formControlName="confirmPassword"
+          label="Nome (opcional)"
+          type="text"
+          name="name"
+          placeholder="Como prefere ser chamado"
+          autocomplete="name"
+          formControlName="name"
           variant="secondary"
-          required
-          [invalid]="form.controls.confirmPassword.touched && (form.controls.confirmPassword.invalid || form.hasError('passwordsMismatch'))"
-          [describedBy]="form.controls.confirmPassword.touched && (form.controls.confirmPassword.invalid || form.hasError('passwordsMismatch')) ? 'register-confirm-error' : null"
+          [invalid]="form.controls.name.invalid && form.controls.name.touched"
+          describedBy="register-name-help"
         />
-        @if (form.controls.confirmPassword.touched &&
-        (form.controls.confirmPassword.invalid ||
-        form.hasError('passwordsMismatch'))) {
-        <p id="register-confirm-error" class="mt-2 px-4 text-xs text-danger">
-          {{ form.controls.confirmPassword.hasError('required') ? 'Confirme sua
-          senha.' : 'As senhas precisam ser iguais.' }}
+        <p
+          id="register-name-help"
+          class="mt-2 px-4 text-xs"
+          [class]="form.controls.name.invalid && form.controls.name.touched ? 'text-danger' : 'text-gray-11'"
+        >
+          {{ form.controls.name.invalid && form.controls.name.touched ? 'Use
+          apenas letras e espaços no nome.' : 'Se deixar em branco, usamos sua
+          gamertag.' }}
         </p>
-        }
       </div>
 
       <details
@@ -176,7 +142,7 @@
         <summary
           class="cursor-pointer rounded-lg py-3 text-sm text-gray-11 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
-          Tenho um código de convite
+          Tenho um convite
         </summary>
         <div class="pb-3 pt-1">
           <ui-input
@@ -186,7 +152,14 @@
             name="inviteCode"
             formControlName="inviteCode"
             variant="secondary"
+            [invalid]="!!serverError('inviteCode')"
+            [describedBy]="serverError('inviteCode') ? 'register-invite-error' : null"
           />
+          @if (serverError('inviteCode')) {
+          <p id="register-invite-error" class="mt-2 px-4 text-xs text-danger">
+            {{ serverError('inviteCode') }}
+          </p>
+          }
         </div>
       </details>
 
@@ -197,15 +170,27 @@
         description="Podemos destacar seu perfil nas redes do Zetho. Você pode desativar quando quiser."
       />
 
-      @if (form.errors?.['submitFailed']) {
-      <p
+      @if (submitError(); as error) { @if (!error.field) {
+      <div
         role="alert"
         class="rounded-lg border border-danger-line bg-danger-bg p-3 text-sm text-danger"
       >
-        Não foi possível criar sua conta agora. Verifique os dados e tente
-        novamente.
-      </p>
-      }
+        <p>{{ error.message }}</p>
+        @if (error.existingAccount) {
+        <p class="mt-2 flex flex-wrap gap-x-4">
+          <a
+            routerLink="/entrar"
+            [queryParams]="campaignId ? { tema: campaignId } : undefined"
+            class="text-blue-11 hover:underline"
+            >Entrar com sua senha</a
+          >
+          <a routerLink="/recuperar-senha" class="text-blue-11 hover:underline"
+            >Recuperar o acesso</a
+          >
+        </p>
+        }
+      </div>
+      } }
       <button
         type="submit"
         class="ui-primary-btn min-h-11 w-full rounded-lg"

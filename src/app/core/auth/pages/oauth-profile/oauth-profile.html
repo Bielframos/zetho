@@ -1,0 +1,117 @@
+<main class="w-full">
+  <section
+    class="mx-auto w-full max-w-[420px]"
+    aria-labelledby="oauth-profile-title"
+  >
+    @if (authStore.pendingAccount(); as account) {
+    <header class="mb-8">
+      <h1 id="oauth-profile-title" class="text-2xl tracking-tight">
+        Escolha sua gamertag
+      </h1>
+      <p class="mt-2 text-sm leading-6 text-gray-11">
+        Falta pouco: é assim que você vai aparecer no Zetho.
+      </p>
+    </header>
+
+    <div
+      class="mb-6 flex flex-wrap items-center justify-between gap-2 border-y border-gray-6 py-3 text-sm"
+    >
+      <p class="min-w-0 text-gray-11">
+        {{ providerLabel() ? 'Conectado com ' + providerLabel() + ' como' :
+        'Conectado como' }}
+        <span class="wrap-anywhere text-gray-12">{{ account.email }}</span>
+      </p>
+      <button
+        type="button"
+        class="ui-ghost-btn min-h-11 rounded-lg text-sm"
+        [disabled]="isSubmitting()"
+        (click)="useAnotherAccount()"
+      >
+        Usar outra conta
+      </button>
+    </div>
+
+    <form
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      class="flex flex-col gap-5"
+      [attr.aria-busy]="isSubmitting()"
+      novalidate
+    >
+      <div>
+        <ui-input
+          label="Gamertag"
+          type="text"
+          placeholder="Seu nome nos jogos"
+          name="gamertag"
+          autocomplete="username"
+          formControlName="gamertag"
+          variant="secondary"
+          required
+          [invalid]="gamertag.invalid && gamertag.touched"
+          describedBy="oauth-gamertag-help"
+        />
+        <app-gamertag-help id="oauth-gamertag-help" [control]="gamertag" />
+      </div>
+
+      <details
+        #inviteDetails
+        class="border-y border-gray-4 py-1"
+        [open]="inviteExpanded()"
+        (toggle)="inviteExpanded.set(inviteDetails.open)"
+      >
+        <summary
+          class="cursor-pointer rounded-lg py-3 text-sm text-gray-11 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        >
+          Tenho um convite
+        </summary>
+        <div class="pb-3 pt-1">
+          <ui-input
+            label="Código de convite (opcional)"
+            type="text"
+            placeholder="Seu código"
+            name="inviteCode"
+            formControlName="inviteCode"
+            variant="secondary"
+            [invalid]="!!serverError('inviteCode')"
+            [describedBy]="serverError('inviteCode') ? 'oauth-invite-error' : null"
+          />
+          @if (serverError('inviteCode')) {
+          <p id="oauth-invite-error" class="mt-2 px-4 text-xs text-danger">
+            {{ serverError('inviteCode') }}
+          </p>
+          }
+        </div>
+      </details>
+
+      <ui-checkbox
+        name="profileSharingAllowed"
+        formControlName="profileSharingAllowed"
+        label="Autorizo a divulgação do meu perfil nas redes do Zetho (opcional)"
+        description="Podemos destacar seu perfil nas redes do Zetho. Você pode desativar quando quiser."
+      />
+
+      @if (submitError(); as error) { @if (!error.field) {
+      <p
+        role="alert"
+        class="rounded-lg border border-danger-line bg-danger-bg p-3 text-sm text-danger"
+      >
+        {{ error.message }}
+      </p>
+      } }
+      <button
+        type="submit"
+        class="ui-primary-btn min-h-11 w-full rounded-lg"
+        [disabled]="isSubmitting() || form.pending"
+      >
+        @if (isSubmitting()) { <ui-loading [inline]="true" size="sm" /> } {{
+        isSubmitting() ? 'Criando conta…' : 'Criar conta' }}
+      </button>
+    </form>
+
+    } @else {
+    <h1 id="oauth-profile-title" class="sr-only">Escolha sua gamertag</h1>
+    <ui-loading />
+    }
+  </section>
+</main>

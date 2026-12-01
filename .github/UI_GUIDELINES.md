@@ -26,7 +26,8 @@ Fontes principais:
 - Sidebars desktop devem ser `sticky top-0 h-dvh`, com bordas verticais `border-r` ou `border-l` em `border-gray-4`.
 - O conteudo principal fica em `main` com `min-w-0` e bordas laterais no desktop (`lg:border-x`).
 - A busca global no shell e sticky, transluzida e com blur (`bg-gray-1/50`, `backdrop-blur-lg`, `border-b`).
-- No mobile, use header sticky no topo e bottom nav fixa. A navegacao inferior deve ter botoes icon-only com area de toque estavel (`h-11`) e estado ativo `bg-gray-3 text-gray-12`.
+- No mobile, o shell tem um cabecalho baixo (`h-12`, nao sticky, para nao disputar o `top-0` das barras sticky das paginas) com a marca e o botao do menu, e a bottom nav fixa. A navegacao inferior tem cinco botoes icon-only com area de toque estavel (`h-11`), `aria-label` e estado ativo `bg-gray-3 text-gray-12`: logado, Feed, Busca, Registrar (no centro, em destaque `bg-blue-9 text-white`, abre o dialogo global `QuickLogDialog`), Notificacoes (`app-notifications-sheet variant="nav"`, com contador de nao lidas) e Perfil; visitante, Inicio, Busca, Criar conta (no centro, em destaque), Rankings e Entrar. Rankings e os demais destinos ficam no menu; o menu mobile nao repete o sino.
+- No desktop, a barra lateral esquerda tem o botao primario "Registrar jogo" logo abaixo da marca (abre o mesmo dialogo), acima da navegacao principal.
 - Para paginas dentro do shell, prefira wrappers como `w-full max-w-5xl mx-auto` quando a tela for feed/dashboard; deixe paginas de detalhe ocuparem a largura do conteudo e organizarem modulos em faixas.
 
 ## Composicao De Paginas
@@ -41,6 +42,7 @@ Fontes principais:
 - Nao coloque cards dentro de cards. Reserve cards para itens repetidos, modais, unidades compactas de conteudo e componentes existentes como `ui-game-card`.
 - Use grid compacto para capas e colecoes: `grid-cols-3` no mobile e colunas responsivas no desktop quando houver muitos games.
 - Prefira headers de secao com `px-4 py-4`, icone em caixa `h-11 w-11 border border-gray-6`, titulo `text-2xl` e subtitulo apenas quando necessario.
+- Paineis de configuracao (Minha conta) nao usam `text-2xl` em titulo de secao: use `ui-section-header` (`h2 text-base font-medium`, descricao `text-sm text-gray-11` opcional, tom `danger` para zona de risco) e separe as secoes dentro da aba com `border-b border-gray-6`. `border-t-8` fica so na barra de abas.
 - Use `animate-fade-in-slide` somente para entrada de blocos ou troca de conteudo. Nao aplique animacoes a cada item pequeno de uma lista longa.
 
 ## Interacoes E Controles
@@ -60,14 +62,16 @@ Fontes principais:
 
 ## Padroes Do Dashboard
 
-- O Dashboard e um feed social unico e cronologico (estilo timeline), em coluna focada (`w-full max-w-2xl mx-auto`), com carregamento infinito. Nao ha mais secoes separadas de descoberta (trending/aguardados) na home.
-- O feed mistura varios tipos de atividade das conexoes: review, comentario, lista, registro de status (`status`: zerou/adicionou a biblioteca/comecou a jogar/abandonou) e adicao de jogo a lista (`list_item`). O tipo de cada item define o corpo renderizado.
+- O Dashboard e um feed social em coluna focada (`w-full max-w-2xl mx-auto`), com carregamento infinito e tres abas de conteudo (`grid-cols-3`, borda inferior ativa): "Conexoes" (timeline cronologica de quem a pessoa segue), "Em alta" (atividade publica da comunidade ranqueada por engajamento, sem depender de seguir ninguem) e "Meus registros". A descoberta entra como aba do proprio feed, com o mesmo formato de item; nao crie secoes separadas de descoberta (trending/aguardados) na home.
+- O feed mistura varios tipos de atividade: review, comentario, lista, registro de status (`status`: zerou/adicionou a biblioteca/comecou a jogar/abandonou) e adicao de jogo a lista (`list_item`). O tipo de cada item define o corpo renderizado; "Em alta" usa review, lista e status. Reviews marcadas com spoiler continuam recolhidas em todas as abas.
+- Acima das abas, a faixa "Continue jogando" (`app-continue-playing`) lista os jogos com status Jogando de quem esta logado: rolagem horizontal, cartoes compactos `w-64 rounded-lg border border-gray-6 p-2` com capa `h-14 w-10`, nome, horas e as acoes `.ui-action-btn` "Zerei" e "Horas", ambas abrindo a folha de registro (`EntryLogSheet`). Ela so aparece quando ha jogos em andamento (sem esqueleto, para nao empurrar o feed) e deve continuar baixa o bastante para o primeiro item do feed seguir visivel no mobile.
+- O estado paginado das abas fica em `DashboardFeedStore` (provido pela pagina): cada troca de aba ou de sessao invalida respostas antigas, inclusive no vai e volta A → B → A, e paginas seguintes nao repetem itens.
 - Feeds usam `flex flex-col divide-y divide-gray-6`; cada item usa `p-4`, avatar `h-8 w-8 rounded-full`, metadados `text-xs text-gray-10` e conteudo em `text-gray-12/11`.
 - A acao do item (verbo) fica na linha do autor para `status` e `list_item` (ex.: "**Fulano** zerou", "**Fulano** adicionou em [Lista]"); review/comentario/lista usam um rotulo discreto a direita. Icone de status a direita, com `text-warning` para o marco `completed` (pico) e `text-gray-11` nos demais. **Gotcha:** o `@if` do Angular remove o espaco entre o `<a>` do nome e o `<span>` do verbo — force o espaco com `&nbsp;` dentro do span condicional, senao renderiza "Lottozerou".
 - Avatares sem imagem devem cair para uma bolha `rounded-full bg-blue-9 text-white` com inicial.
 - O preview de game no feed (`ui-feed-game`) e arejado, sem caixa nem bordas: uma coluna com o link do jogo (capa `h-16 w-11 rounded` + nome `group-hover:underline`) e, abaixo, uma linha `flex justify-between` — a esquerda a barra de acoes (`gap-5 text-sm text-gray-11`) com Biblioteca, Desejos e Lista (icone + rotulo, sem fundo nem divisorias, acendem para `text-gray-12` no hover e viram "feito" em `text-blue-11` com `ph-fill`); a direita, um `ng-content` para os controles de engajamento do post. Para comentario/review, a barra de votos (upvote/downvote/contagem) e projetada nesse slot via `ngTemplateOutlet`, dividindo a linha com as acoes do jogo; quando o item nao tem jogo, a mesma barra cai num rodape solto a direita. As acoes de jogo sao otimistas/fire-and-forget (nao carregam o z-entry do espectador) e usam `ZEntryService`/`ListsController`; so aparecem para usuario autenticado. Icone de desejos e `ph-shopping-bag` (o mesmo da tela de game) — nunca o coracao, que e curtida.
 - Carregamento infinito via `IntersectionObserver` sobre uma sentinela no fim da lista; indicador de carga discreto (`ui-loading` inline) enquanto pagina. A janela mesclada tem teto pratico (top ~100 por fonte).
-- Empty states devem ser simples e diretos, normalmente `text-gray-11`, sem composicao de card pesada; o estado vazio do feed sugere jogadores com gostos parecidos.
+- Empty states devem ser simples e diretos, normalmente `text-gray-11`, sem composicao de card pesada. O estado vazio de "Conexoes" mostra a frase curta, as sugestoes de "Jogadores com gostos parecidos" e, logo abaixo, o conteudo de "Em alta" (cabecalho discreto "Em alta na comunidade" com atalho para a aba), que continua no carregamento infinito. Erros de carga mostram frase curta e "Tentar novamente".
 
 ## Padroes Da Pagina De Game
 

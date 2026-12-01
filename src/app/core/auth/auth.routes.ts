@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard, userGuard } from './auth.guards';
+import { guestGuard, pendingProfileGuard, userGuard } from './auth.guards';
 import { LoginPage } from './pages/login/login';
 import { AccountPage } from './pages/account/account';
 import { RecoveryPage } from './pages/recovery-pass/recovery';
@@ -32,6 +32,23 @@ export const AUTH_ROUTES: Routes = [
         component: LoginPage,
         canMatch: [guestGuard],
         title: 'Zetho | Login',
+      },
+      {
+        path: 'entrar/oauth',
+        loadComponent: () =>
+          import('./pages/oauth-callback/oauth-callback').then(
+            (m) => m.OAuthCallbackPage,
+          ),
+        title: 'Zetho | Entrando',
+      },
+      {
+        path: 'entrar/gamertag',
+        loadComponent: () =>
+          import('./pages/oauth-profile/oauth-profile').then(
+            (m) => m.OAuthProfilePage,
+          ),
+        canMatch: [pendingProfileGuard],
+        title: 'Zetho | Escolha sua gamertag',
       },
     ],
   },

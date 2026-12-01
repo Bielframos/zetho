@@ -107,9 +107,22 @@ import { LEGAL_CONTACT_EMAIL, LEGAL_UPDATED_AT } from '../legal.constants';
         Termos, com ou sem aviso prévio conforme a gravidade. Se você discordar
         de uma remoção, escreva para
         <a href="mailto:{{ contactEmail }}">{{ contactEmail }}</a
-        >. Denúncias de conteúdo impróprio ou de violação de direitos autorais
-        devem ser enviadas para o mesmo endereço, com identificação da URL e do
-        motivo.
+        >.
+      </p>
+      <p>
+        Para denunciar uma review, comentário, publicação ou resposta do fórum,
+        lista ou perfil, use a opção <strong>Denunciar</strong> no próprio
+        conteúdo, com login. A pessoa denunciada não fica sabendo quem enviou, e
+        cada pessoa pode denunciar o mesmo item uma vez. Denúncias de violação
+        de direitos autorais continuam sendo recebidas pelo e-mail acima, com a
+        URL e o motivo.
+      </p>
+      <p>
+        Você também pode bloquear um perfil pelo menu da página dele. O bloqueio
+        desfaz o seguir nos dois sentidos, impede que a pessoa siga você,
+        responda ao que você publica ou convide você para Jogatinas, e esconde o
+        que ela publica no seu feed, no fórum, nas reviews e nas notificações. A
+        pessoa bloqueada não é avisada, e você pode desbloquear em Minha conta.
       </p>
 
       <h2>8. Conteúdo de terceiros</h2>

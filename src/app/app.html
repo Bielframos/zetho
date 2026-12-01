@@ -24,10 +24,44 @@
         <h3 class="font-display text-[32px] leading-none px-4">zetho</h3>
       </a>
 
+      @if (authStore.user()) {
+      <button
+        type="button"
+        class="ui-primary-btn mt-6 min-h-11 w-full gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
+        (click)="openQuickLog()"
+      >
+        <i class="ph ph-plus" aria-hidden="true"></i> Registrar jogo
+      </button>
+      }
+
       <ng-container *ngTemplateOutlet="mainNavigation" />
     </aside>
 
     <main class="min-w-0 border-gray-4 lg:border-x">
+      <header
+        class="flex h-12 items-center justify-between border-b border-gray-4 px-2 lg:hidden"
+      >
+        <a
+          [routerLink]="authStore.user() ? '/feed' : '/noticias'"
+          class="inline-flex h-11 items-center rounded-lg px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          aria-label="Zetho, início"
+        >
+          <span class="font-display text-[26px] leading-none" aria-hidden="true"
+            >zetho</span
+          >
+        </a>
+        <button
+          type="button"
+          class="flex size-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          [class.bg-gray-3]="mobileMenuOpen()"
+          [class.text-gray-12]="mobileMenuOpen()"
+          aria-label="Abrir menu"
+          [attr.aria-expanded]="mobileMenuOpen()"
+          (click)="toggleMobileMenu()"
+        >
+          <i class="ph ph-list" aria-hidden="true"></i>
+        </button>
+      </header>
       <div
         class="route-transition-scope min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0"
       >
@@ -93,12 +127,15 @@
               </div>
             </div>
             @if (authStore.isAuthenticated() && !profileStore.itsMe()) {
-            <ui-follow-control
-              class="shrink-0"
-              variant="icon"
-              [profileId]="profile.$id"
-              [gamertag]="profile.gamertag"
-            />
+            <div class="flex shrink-0 items-center gap-1">
+              <ui-follow-control
+                class="shrink-0"
+                variant="icon"
+                [profileId]="profile.$id"
+                [gamertag]="profile.gamertag"
+              />
+              <app-profile-safety-menu [profile]="profile" />
+            </div>
             }
           </header>
 
@@ -107,6 +144,8 @@
           }
 
           <ui-profile-favorites [profile]="profile" />
+
+          <ui-profile-showcase [profileId]="profile.$id" />
 
           @if (profileStore.itsMe() || profileSidebarHasSocialNicks) {
           <div
@@ -120,19 +159,31 @@
           }
 
           <ul
-            class="profile-theme-divider flex flex-col gap-0.5 border-t border-gray-6 px-2 py-2"
+            class="profile-theme-divider grid grid-cols-3 border-t border-gray-6"
+            aria-label="Seções do perfil"
           >
             @for (tab of profileTabs; track tab.key) {
+            @let active = profileLayoutStore.currentTab() === tab.key;
             <li
-              class="group"
-              [attr.data-active]="profileLayoutStore.currentTab() === tab.key"
+              class="group profile-theme-divider border-gray-6 {{ tab.edges }}"
+              [class.col-span-2]="tab.span === 2"
+              [class.col-span-3]="tab.span === 3"
+              [attr.data-active]="active"
             >
               <a
                 [routerLink]="tab.key === 'games' ? ['/player', profile.gamertag] : ['/player', profile.gamertag, tab.key]"
-                class="profile-theme-tab flex w-full gap-2 rounded-lg py-2 pl-2 pr-4 text-sm transition-colors"
+                [attr.aria-current]="active ? 'page' : null"
+                class="profile-theme-tab flex h-full min-h-[4.5rem] flex-col justify-between gap-2 px-2 py-2 transition-colors group-data-[active=true]:bg-blue-3 group-data-[active=true]:shadow-[inset_0_0_0_1px_var(--color-blue-9),inset_3px_0_0_var(--color-blue-9)]"
+                [class.text-sm]="tab.span > 1"
+                [class.text-[11px]]="tab.span === 1"
               >
-                <i class="ph {{ tab.icon }}"></i>
-                {{ tab.label }}
+                <span class="flex items-start justify-between gap-2">
+                  <i class="ph {{ tab.icon }} text-[18px]" aria-hidden="true"></i>
+                  @if (tab.key === 'games' && profileGamesTotal(profile); as total) {
+                  <span class="text-xl font-semibold leading-none tabular-nums">{{ total }}</span>
+                  }
+                </span>
+                <span class="min-w-0 truncate">{{ tab.label }}</span>
               </a>
             </li>
             }
@@ -220,77 +271,101 @@
   </div>
 
   <nav
-    class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-4 bg-gray-1/95 px-2 py-2 backdrop-blur lg:hidden"
+    class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-4 bg-gray-1/95 px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+    aria-label="Navegação inferior"
   >
-    <div class="mx-auto grid max-w-md grid-cols-5 gap-1">
+    <div class="mx-auto grid max-w-md grid-cols-5 items-center gap-1">
       @if (authStore.user()) {
       <a
         routerLink="/feed"
         routerLinkActive="bg-gray-3 text-gray-12"
+        ariaCurrentWhenActive="page"
         [routerLinkActiveOptions]="{ exact: true }"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         aria-label="Feed"
       >
-        <i class="ph ph-house"></i>
+        <i class="ph ph-house" aria-hidden="true"></i>
       </a>
-      } @else {
-      <a
-        routerLink="/noticias"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
-        aria-label="Início"
-      >
-        <i class="ph ph-house"></i>
-      </a>
-      }
 
       <a
         routerLink="/buscar"
         routerLinkActive="bg-gray-3 text-gray-12"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
+        ariaCurrentWhenActive="page"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         aria-label="Buscar jogos"
       >
-        <i class="ph ph-magnifying-glass"></i>
+        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      </a>
+
+      <button
+        type="button"
+        class="mx-auto flex h-11 w-full max-w-16 items-center justify-center rounded-lg bg-blue-9 text-white shadow-sm transition-colors hover:bg-blue-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-gray-1"
+        aria-label="Registrar jogo"
+        title="Registrar jogo"
+        (click)="openQuickLog()"
+      >
+        <i class="ph ph-plus text-[22px]" aria-hidden="true"></i>
+      </button>
+
+      <app-notifications-sheet variant="nav" />
+
+      <a
+        [routerLink]="profileRoute()"
+        routerLinkActive="bg-gray-3 text-gray-12"
+        ariaCurrentWhenActive="page"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        aria-label="Meu perfil"
+      >
+        <i class="ph ph-user-circle" aria-hidden="true"></i>
+      </a>
+      } @else {
+      <a
+        routerLink="/noticias"
+        routerLinkActive="bg-gray-3 text-gray-12"
+        ariaCurrentWhenActive="page"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        aria-label="Início"
+      >
+        <i class="ph ph-house" aria-hidden="true"></i>
+      </a>
+
+      <a
+        routerLink="/buscar"
+        routerLinkActive="bg-gray-3 text-gray-12"
+        ariaCurrentWhenActive="page"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        aria-label="Buscar jogos"
+      >
+        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      </a>
+
+      <a
+        routerLink="/registrar"
+        class="mx-auto flex h-11 w-full max-w-16 items-center justify-center rounded-lg bg-blue-9 text-white shadow-sm transition-colors hover:bg-blue-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-gray-1"
+        aria-label="Criar conta"
+        title="Criar conta"
+      >
+        <i class="ph ph-user-plus text-[22px]" aria-hidden="true"></i>
       </a>
 
       <a
         routerLink="/ranking"
         routerLinkActive="bg-gray-3 text-gray-12"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
+        ariaCurrentWhenActive="page"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         aria-label="Rankings"
       >
-        <i class="ph ph-ranking"></i>
+        <i class="ph ph-ranking" aria-hidden="true"></i>
       </a>
 
-      @if (authStore.user()) {
-      <a
-        [routerLink]="profileRoute()"
-        routerLinkActive="bg-gray-3 text-gray-12"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
-        aria-label="Meu perfil"
-      >
-        <i class="ph ph-user-circle"></i>
-      </a>
-      } @else {
       <a
         routerLink="/entrar"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
+        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         aria-label="Entrar"
       >
-        <i class="ph ph-sign-in"></i>
+        <i class="ph ph-sign-in" aria-hidden="true"></i>
       </a>
       }
-
-      <button
-        type="button"
-        class="flex h-11 items-center justify-center rounded-lg text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
-        [class.bg-gray-3]="mobileMenuOpen()"
-        [class.text-gray-12]="mobileMenuOpen()"
-        aria-label="Abrir menu"
-        [attr.aria-expanded]="mobileMenuOpen()"
-        (click)="toggleMobileMenu()"
-      >
-        <i class="ph ph-list"></i>
-      </button>
     </div>
   </nav>
 
@@ -326,7 +401,9 @@
 
       }
 
-      <ng-container *ngTemplateOutlet="mainNavigation" />
+      <ng-container
+        *ngTemplateOutlet="mainNavigation; context: { inMobileMenu: true }"
+      />
       <ng-container *ngTemplateOutlet="secondaryNavigation" />
     </div>
     <p class="border-t border-gray-6 px-4 py-3 text-xs text-gray-10">
@@ -487,8 +564,9 @@
 }
 
 <app-toaster></app-toaster>
+<app-pwa-prompts [aboveBottomNav]="usesAppShell()" />
 
-<ng-template #mainNavigation>
+<ng-template #mainNavigation let-inMobileMenu="inMobileMenu">
   <nav aria-label="Navegação principal" class="mt-6 divide-y divide-gray-4">
     @for (group of navigationGroups(); track $index) {
     <div class="flex flex-col gap-1 py-3">
@@ -508,7 +586,7 @@
         >
         }
       </a>
-      } @if ($first && authStore.user()) {
+      } @if ($first && authStore.user() && !inMobileMenu) {
       <app-notifications-sheet variant="menu" /> }
     </div>
     }

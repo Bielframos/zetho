@@ -23,11 +23,23 @@ import {
   ParticipantAction,
   SessionParticipant,
 } from '../../gameplay-sessions.types';
+import {
+  buildSessionIcs,
+  downloadSessionIcs,
+  sessionShareUrl,
+} from '../../session-calendar';
+import { SessionEditFormComponent } from '../session-edit-form/session-edit-form';
 
 @Component({
   selector: 'app-session-detail-modal',
   standalone: true,
-  imports: [UiFounderBadge, CommonModule, UiModal, UiCombobox],
+  imports: [
+    UiFounderBadge,
+    CommonModule,
+    UiModal,
+    UiCombobox,
+    SessionEditFormComponent,
+  ],
   template: `
     <ui-modal
       [(isOpen)]="isOpen"
@@ -44,6 +56,13 @@ import {
           Carregando detalhes da Jogatina...
         </div>
       } @else if (session(); as sess) {
+        @if (editing() && canEdit()) {
+          <app-session-edit-form
+            [session]="sess"
+            (saved)="editing.set(false)"
+            (cancelled)="editing.set(false)"
+          />
+        } @else {
         <div class="py-4">
           <section class="flex gap-4 border-b border-gray-6 pb-4">
             <div
@@ -64,7 +83,26 @@ import {
               }
             </div>
             <div class="min-w-0 flex-1">
-              <p class="text-xs text-blue-11">{{ sess.gameName }}</p>
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-xs text-blue-11">{{ sess.gameName }}</p>
+                @if (sess.status === 'active') {
+                  <span
+                    class="shrink-0 rounded-full bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
+                    >Em andamento</span
+                  >
+                }
+                @if (canEdit()) {
+                  <button
+                    type="button"
+                    class="ui-ghost-btn shrink-0"
+                    data-size="sm"
+                    (click)="editing.set(true)"
+                  >
+                    <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+                    Editar
+                  </button>
+                }
+              </div>
               @if (sess.host; as host) {
                 <div class="mt-3 flex items-center gap-2">
                   @if (host.avatarUrl) {
@@ -106,6 +144,20 @@ import {
             <p class="text-sm leading-6 text-gray-11">
               {{ sess.description || 'Nenhuma descrição informada.' }}
             </p>
+            @if (voiceUrl(); as voice) {
+              <a
+                [href]="voice"
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                class="mt-3 flex items-center gap-2 text-sm text-blue-11 hover:underline focus:outline-none focus:ring-2 focus:ring-focus-ring"
+              >
+                <i class="ph ph-headset" aria-hidden="true"></i>
+                <span class="min-w-0 truncate"
+                  >Canal de voz · {{ voiceHost() }}</span
+                >
+                <i class="ph ph-arrow-square-out text-xs" aria-hidden="true"></i>
+              </a>
+            }
             @if (sess.tags?.length) {
               <div class="mt-3 flex flex-wrap gap-2">
                 @for (tag of sess.tags; track tag) {
@@ -241,15 +293,28 @@ import {
               <h3 class="text-sm font-medium text-gray-12">
                 Participantes confirmados ({{ confirmed().length }})
               </h3>
-              <button
-                type="button"
-                (click)="copyShareLink()"
-                class="ui-ghost-btn"
-                data-size="sm"
-              >
-                <i class="ph ph-share-network"></i>
-                Copiar link
-              </button>
+              <div class="flex flex-wrap justify-end gap-1">
+                @if (sess.status === 'scheduled' || sess.status === 'active') {
+                  <button
+                    type="button"
+                    (click)="addToCalendar()"
+                    class="ui-ghost-btn"
+                    data-size="sm"
+                  >
+                    <i class="ph ph-calendar-plus" aria-hidden="true"></i>
+                    Adicionar ao calendário
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="copyShareLink()"
+                  class="ui-ghost-btn"
+                  data-size="sm"
+                >
+                  <i class="ph ph-share-network"></i>
+                  Copiar link
+                </button>
+              </div>
             </div>
             <ul class="mt-2 divide-y divide-gray-6">
               @for (participant of confirmed(); track participant.$id) {
@@ -291,6 +356,8 @@ import {
                   Esta Jogatina foi cancelada.
                 } @else if (sess.status === 'completed') {
                   Esta Jogatina foi concluída.
+                } @else if (sess.status === 'active') {
+                  Esta Jogatina está em andamento.
                 } @else {
                   Esta Jogatina já começou.
                 }
@@ -399,6 +466,7 @@ import {
             }
           </footer>
         </div>
+        }
 
         <ng-template #profile let-participant="participant">
           <div class="flex min-w-0 items-center gap-2">
@@ -459,6 +527,36 @@ export class SessionDetailModalComponent {
       (this.session()?.confirmedCount ?? 0) >=
       (this.session()?.maxPlayers ?? 0),
   );
+  readonly editing = signal(false);
+  /** Edição só enquanto agendada e antes do horário de início. */
+  readonly canEdit = computed(() => {
+    const session = this.session();
+    return (
+      !!session &&
+      this.isHost() &&
+      session.status === 'scheduled' &&
+      new Date(session.scheduledAt).getTime() > Date.now()
+    );
+  });
+  /** A API só envia o link a anfitrião e confirmados; reforçado aqui. */
+  readonly voiceUrl = computed(() => {
+    const session = this.session();
+    if (!session?.voiceUrl) return null;
+    const allowed =
+      this.isHost() || session.myParticipantStatus === 'confirmed';
+    return allowed && session.voiceUrl.startsWith('https://')
+      ? session.voiceUrl
+      : null;
+  });
+  readonly voiceHost = computed(() => {
+    const voice = this.voiceUrl();
+    if (!voice) return '';
+    try {
+      return new URL(voice).hostname.replace(/^www\./, '');
+    } catch {
+      return voice;
+    }
+  });
 
   readonly searchConnections: UiComboboxSearch = async (query) => {
     const currentProfileId = this.currentProfileId();
@@ -492,6 +590,7 @@ export class SessionDetailModalComponent {
       if (sessionId !== this.previousSessionId) {
         this.previousSessionId = sessionId;
         this.selectedConnections.set([]);
+        this.editing.set(false);
       }
     });
   }
@@ -534,10 +633,29 @@ export class SessionDetailModalComponent {
     );
   }
 
+  addToCalendar() {
+    const session = this.session();
+    if (!session) return;
+    const ics = buildSessionIcs(session, {
+      sessionUrl: sessionShareUrl(window.location.origin, session),
+      host: window.location.hostname,
+      includeVoiceUrl: !!this.voiceUrl(),
+    });
+    if (!downloadSessionIcs(session.title, ics)) {
+      this.toastStore.show({
+        message: 'Não foi possível gerar o arquivo do calendário.',
+        type: 'error',
+      });
+    }
+  }
+
   async copyShareLink() {
+    const session = this.session();
+    if (!session) return;
     try {
+      // Privadas não têm página pública: o link abre o detalhe na lista.
       await navigator.clipboard.writeText(
-        `${window.location.origin}/jogatina/${this.session()?.$id}`,
+        sessionShareUrl(window.location.origin, session),
       );
       this.toastStore.show({
         message: 'Link da Jogatina copiado!',

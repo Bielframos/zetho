@@ -122,6 +122,11 @@ export class ListService {
     return this.repository.deleteItem(listId, itemId);
   }
 
+  /** Grava só a nota do item; a ordem fica como está. */
+  async updateItemNote(listId: string, itemId: string, note: string | null) {
+    return this.repository.updateItemNote(listId, itemId, note);
+  }
+
   async reorderItems(
     reorderOps: {
       item: ZereiListItemRow;

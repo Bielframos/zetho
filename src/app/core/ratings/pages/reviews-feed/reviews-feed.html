@@ -101,11 +101,20 @@
             </div>
           </header>
 
-          @if (review.title) {
-            <h2 class="text-lg font-medium text-gray-12">{{ review.title }}</h2>
-          }
-          @if (review.content) {
-            <ui-feed-review-content [reviewId]="review.$id" [content]="review.content" />
+          <ui-review-spoiler-gate
+            #spoiler="spoilerGate"
+            [active]="review.containsSpoilers"
+            [controls]="'review-text-' + review.$id"
+          />
+          @if (spoiler.open() && (review.title || review.content)) {
+            <div class="flex flex-col gap-3" [id]="'review-text-' + review.$id">
+              @if (review.title) {
+                <h2 class="text-lg font-medium text-gray-12">{{ review.title }}</h2>
+              }
+              @if (review.content) {
+                <ui-feed-review-content [reviewId]="review.$id" [content]="review.content" />
+              }
+            </div>
           }
 
           @if (review.game) {
@@ -137,7 +146,13 @@
               </span>
             </a>
           }
-          <footer class="flex justify-end">
+          <footer class="flex items-center justify-end gap-2">
+            <app-report-action
+              targetType="review"
+              [targetId]="review.$id"
+              [ownerProfileId]="review.author?.$id"
+              [subject]="'a review de @' + (review.author?.gamertag || 'jogador')"
+            />
             <ui-feed-review-votes
               [reviewId]="review.$id"
               [voteCount]="review.voteCount || 0"

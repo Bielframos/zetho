@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { UiGameCard } from '../../../../shared/ui/game-card/game-card';
 import { UiLoading } from '../../../../shared/ui/loading';
@@ -30,6 +30,11 @@ import { GenresCacheService } from '../../../games/genres-cache.service';
 import { SeoService } from '../../../system/seo/seo.service';
 import { SearchController } from '../../search.controller';
 import { AuthStore } from '../../../auth/auth.store';
+import { RecentSearchesStore } from '../../recent-searches.store';
+import { SearchDiscovery } from './search-discovery';
+
+/** Pausa na digitação antes de a busca disparar sozinha. */
+export const SEARCH_DEBOUNCE_MS = 350;
 
 function buildYearOptions(): string[] {
   const currentYear = new Date().getFullYear();
@@ -51,6 +56,8 @@ function buildYearOptions(): string[] {
     ReactiveFormsModule,
     UiCombobox,
     UiSidebar,
+    SearchDiscovery,
+    RouterLink,
   ],
   templateUrl: './search.html',
 })
@@ -68,6 +75,7 @@ export class SearchPage {
   private gamesService = inject(GameService);
   private seo = inject(SeoService);
   private genresCache = inject(GenresCacheService);
+  private recentSearches = inject(RecentSearchesStore);
 
   readonly genres = this.genresCache.options;
 
@@ -156,11 +164,20 @@ export class SearchPage {
 
     this.mobileSearchControl.valueChanges
       .pipe(
-        debounceTime(400),
+        debounceTime(SEARCH_DEBOUNCE_MS),
         distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((value) => this.onMobileSearchChange(value));
+      .subscribe((value) => this.onMobileSearchChange(value, true));
+
+    // Campo do estado inicial: busca sozinho depois da pausa (sem botão).
+    this.initialSearchControl.valueChanges
+      .pipe(
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => this.onMobileSearchChange(value, true));
   }
 
   ngOnInit() {
@@ -186,6 +203,7 @@ export class SearchPage {
         );
         this.view.set(params['view'] ?? '');
         this.mobileSearchControl.setValue(this.query(), { emitEvent: false });
+        this.initialSearchControl.setValue(this.query(), { emitEvent: false });
 
         if (this.isHypedUpcomingView()) {
           this.searchType.set('games');
@@ -254,10 +272,41 @@ export class SearchPage {
   submitInitialSearch() {
     const query = this.initialSearchControl.value.trim();
     if (query.length < this.minSearchLength) return;
+    this.recentSearches.record(query);
     this.onMobileSearchChange(query);
   }
 
-  private onMobileSearchChange(value: string) {
+  /** Enter no campo do topo confirma a busca: guarda e busca na hora. */
+  submitMobileSearch() {
+    const query = this.mobileSearchControl.value.trim();
+    if (query.length < this.minSearchLength) return;
+    this.recentSearches.record(query);
+    this.onMobileSearchChange(query);
+  }
+
+  /** Busca recente escolhida no estado inicial. */
+  searchRecent(query: string) {
+    this.recentSearches.record(query);
+    this.initialSearchControl.setValue(query, { emitEvent: false });
+    this.onMobileSearchChange(query);
+  }
+
+  /**
+   * Abrir um resultado conta como busca concluída. A digitação dispara buscas
+   * parciais (com debounce), por isso só guardamos o termo nesse momento.
+   */
+  onResultClick(event: MouseEvent) {
+    const target = event.target as Element | null;
+    if (!target?.closest?.('a[href]')) return;
+    const query = this.normalizedQuery();
+    if (query.length >= this.minSearchLength) this.recentSearches.record(query);
+  }
+
+  /**
+   * Aplica o termo na URL. Durante a digitação usa replaceUrl, para o voltar
+   * do navegador não passar por cada pausa; Enter e buscas recentes empilham.
+   */
+  private onMobileSearchChange(value: string, replaceUrl = false) {
     const q = value.trim();
 
     if (q.length > 0 && q.length < this.minSearchLength) {
@@ -267,6 +316,7 @@ export class SearchPage {
     this.router.navigate(['/buscar'], {
       queryParams: { q: q || null },
       queryParamsHandling: 'merge',
+      replaceUrl,
     });
   }
 }

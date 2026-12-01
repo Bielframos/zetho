@@ -17,6 +17,14 @@ type GameSummary = {
 
 type VoteType = 'up' | 'down';
 export type FeedScope = 'connections' | 'mine';
+/** Abas do feed: as duas da timeline pessoal e a "Em alta" da comunidade. */
+export type FeedTab = FeedScope | 'trending';
+
+export interface FeedPage {
+  items: DashboardFeedItem[];
+  hasMore: boolean;
+  nextCursor?: string | null;
+}
 
 export type ParentCommentSummary = {
   $id: string;
@@ -35,6 +43,8 @@ export interface DashboardFeedItem {
   description?: string;
   content?: string;
   rating?: number;
+  /** Reviews: título e texto ficam recolhidos até a pessoa pedir. */
+  containsSpoilers?: boolean | null;
   voteCount?: number;
   likeCount?: number;
   commentCount?: number;
@@ -62,6 +72,7 @@ export interface TrendingListItem {
   itemCount: number;
   likeCount: number;
   saveCount: number;
+  coverImageUrls?: string[];
   latestAdditions: string[];
   likedByMe: boolean;
   savedByMe: boolean;
@@ -184,6 +195,28 @@ export class DashboardService {
 
     const data = await response.json();
     return data;
+  }
+
+  /**
+   * Aba "Em alta": atividade pública da comunidade, sem depender de conexões.
+   * O `nextCursor` da resposta anterior mantém a paginação estável.
+   */
+  async getTrendingFeed(
+    pageSize: number = 12,
+    cursor?: string | null,
+  ): Promise<FeedPage> {
+    const url = new URL('dashboard/trending', environment.zethoApiEndpoint);
+    url.searchParams.set('pageSize', pageSize.toString());
+    if (cursor) url.searchParams.set('cursor', cursor);
+    const response = await fetch(url.toString(), {
+      headers: await this.getAuthHeaders(),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch trending feed: ${response.statusText}`);
+    }
+
+    return await response.json();
   }
 
   async getSuggestedConnections(

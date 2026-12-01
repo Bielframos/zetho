@@ -125,7 +125,9 @@ export class ListsController {
       const newList = await this.listService.createList(input);
       if (newList.ownerType === 'system') return newList;
       this.lists.update((state) => [this.parseList(newList), ...state]);
-      void this.zCoinsService.applyInput('create_list').catch(() => undefined);
+      void this.zCoinsService
+        .applyInput('create_list', newList.$id)
+        .catch(() => undefined);
       return newList;
     } catch (e) {
       const error = e as AppwriteException;
@@ -172,7 +174,7 @@ export class ListsController {
       );
 
       void this.zCoinsService
-        .applyInput('add_game_to_list')
+        .applyInput('add_game_to_list', response.newItem?.$id)
         .catch(() => undefined);
     } catch (e) {
       const error = e as AppwriteException;

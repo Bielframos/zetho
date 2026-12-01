@@ -110,16 +110,10 @@
               (contentChange)="onEditorContentChange($event)"
             ></app-rich-text-editor>
           }
-          <div class="mt-1 flex justify-between text-xs text-gray-10">
-            <span>Formatação rich text habilitada</span>
-            <span
-              [class.text-danger]="postPlainTextLength() > 8000"
-              [class.text-success]="
-                postPlainTextLength() >= 3 && postPlainTextLength() <= 8000
-              "
-            >
-              {{ postPlainTextLength() }}/8000
-            </span>
+          <div class="mt-1 flex justify-end text-right text-xs text-gray-10">
+            <app-forum-length-counter
+              [check]="postContentCheck()"
+            ></app-forum-length-counter>
           </div>
         </div>
 

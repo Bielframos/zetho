@@ -1,0 +1,144 @@
+<section>
+  <header class="border-b border-gray-6 p-4">
+    <h1 class="text-2xl font-medium">Estatísticas</h1>
+    <span class="text-gray-11" aria-live="polite">
+      @if (loading()) {
+        Carregando estatísticas
+      } @else if (error()) {
+        Estatísticas indisponíveis
+      } @else if (stats(); as data) {
+        {{ plural(data.totals.games, 'jogo', 'jogos') }} na biblioteca
+      }
+    </span>
+  </header>
+
+  @if (loading()) {
+    <div aria-busy="true" aria-label="Carregando estatísticas">
+      <div class="grid grid-cols-2 gap-px border-b border-gray-6 bg-gray-6 sm:grid-cols-4">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="flex flex-col gap-2 bg-gray-1 p-4">
+            <ui-skeleton [height]="12" [width]="60"></ui-skeleton>
+            <ui-skeleton [height]="32" [width]="50"></ui-skeleton>
+            <ui-skeleton [height]="10" [width]="70"></ui-skeleton>
+          </div>
+        }
+      </div>
+      <div class="flex flex-col divide-y divide-gray-6">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="flex items-center gap-3 px-4 py-3">
+            <ui-skeleton [height]="12" [width]="20"></ui-skeleton>
+            <ui-skeleton [height]="8"></ui-skeleton>
+          </div>
+        }
+      </div>
+    </div>
+  } @else if (error()) {
+    <div
+      class="m-4 border border-danger-line bg-danger-bg px-4 py-8 text-center"
+      role="alert"
+    >
+      <i class="ph ph-warning-circle text-2xl text-danger" aria-hidden="true"></i>
+      <p class="mt-2 text-gray-11">Não foi possível carregar as estatísticas.</p>
+      <button type="button" class="ui-secondary-btn mt-4" (click)="retry()">
+        Tentar novamente
+      </button>
+    </div>
+  } @else if (isEmpty()) {
+    <ui-empty-state
+      icon="ph ph-chart-bar"
+      [title]="itsMe() ? 'Suas estatísticas começam no primeiro registro' : 'Ainda não há estatísticas'"
+      [description]="
+        itsMe()
+          ? 'Marque jogos como zerados, jogando ou na biblioteca e avalie o que jogou: os números aparecem aqui.'
+          : 'Quando ' + gamertag() + ' registrar jogos, os números aparecem aqui.'
+      "
+      headingLevel="h2"
+    />
+  } @else if (stats(); as data) {
+    <dl class="grid grid-cols-2 gap-px border-b border-gray-6 bg-gray-6 sm:grid-cols-4">
+      @for (item of highlights(); track item.key) {
+        <div class="flex min-w-0 flex-col bg-gray-1 p-4">
+          <dt class="text-sm text-gray-11">{{ item.label }}</dt>
+          <dd class="mt-1 text-3xl leading-tight tabular-nums text-gray-12">
+            <span aria-hidden="true">{{ item.value }}</span>
+            <span class="sr-only">{{ item.description }}</span>
+          </dd>
+          <dd class="mt-1 truncate text-xs text-gray-10">{{ item.hint }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (data.coverage.partial) {
+      <p class="border-b border-gray-6 px-4 py-3 text-sm text-gray-11" role="note">
+        <i class="ph ph-info mr-1" aria-hidden="true"></i>
+        Biblioteca grande: os números consideram os
+        {{ formatCount(data.coverage.entryLimit) }} registros atualizados mais recentemente.
+      </p>
+    }
+
+    <section class="border-b border-gray-6" aria-labelledby="stats-status">
+      <h2 id="stats-status" class="px-4 pb-1 pt-4 text-base font-medium text-gray-12">Status da biblioteca</h2>
+      <ui-stats-stacked-bar label="Status dos jogos da biblioteca" [items]="statuses()" />
+    </section>
+
+    <section class="border-b border-gray-6" aria-labelledby="stats-years">
+      <h2 id="stats-years" class="px-4 pb-1 pt-4 text-base font-medium text-gray-12">Zerados por ano</h2>
+      @if (years().length > 1) {
+        <ui-stats-line label="Jogos zerados por ano" [items]="years()" />
+      } @else if (years()[0]; as only) {
+        <!-- Um ano só vira um ponto solto no gráfico: o número diz mais. -->
+        <p class="flex items-baseline gap-2 px-4 pb-4 pt-1">
+          <span class="text-3xl leading-tight tabular-nums text-gray-12">{{ only.value }}</span>
+          <span class="text-sm text-gray-11">{{ only.value === 1 ? 'jogo zerado' : 'jogos zerados' }} em {{ only.label }}</span>
+        </p>
+      } @else {
+        <p class="px-4 pb-4 pt-1 text-sm text-gray-11">Nenhum jogo zerado com data ainda.</p>
+      }
+      @if (data.undatedCompleted) {
+        <p class="border-t border-gray-6 px-4 py-3 text-xs text-gray-10">
+          {{ plural(data.undatedCompleted, 'jogo zerado sem data ficou', 'jogos zerados sem data ficaram') }}
+          fora desta lista.
+        </p>
+      }
+    </section>
+
+    <section class="border-b border-gray-6" aria-labelledby="stats-genres">
+      <h2 id="stats-genres" class="px-4 pb-1 pt-4 text-base font-medium text-gray-12">Gêneros mais jogados</h2>
+      @if (genres().length) {
+        <ui-stats-bar-list label="Gêneros mais jogados" [items]="genres()" [unit]="['jogo', 'jogos']" [ranked]="true" />
+      } @else {
+        <p class="px-4 pb-4 pt-1 text-sm text-gray-11">Os gêneros aparecem quando houver jogos zerados, jogando ou dropados.</p>
+      }
+    </section>
+
+    <section class="border-b border-gray-6" aria-labelledby="stats-platforms">
+      <h2 id="stats-platforms" class="px-4 pb-1 pt-4 text-base font-medium text-gray-12">Plataformas</h2>
+      @if (platforms().length) {
+        <ui-stats-donut label="Plataformas mais usadas" [items]="platforms()" centerLabel="registros" />
+      } @else {
+        <p class="px-4 pb-4 pt-1 text-sm text-gray-11">Nenhuma plataforma informada nos registros.</p>
+      }
+    </section>
+
+    <section class="border-b border-gray-6" aria-labelledby="stats-ratings">
+      <div class="flex items-baseline justify-between gap-4 px-4 pt-4">
+        <h2 id="stats-ratings" class="text-base font-medium text-gray-12">Notas</h2>
+        <span class="text-sm tabular-nums text-gray-11">
+          {{ plural(data.ratings.count, 'avaliação', 'avaliações') }}
+        </span>
+      </div>
+      @if (data.ratings.count) {
+        <ui-stats-columns label="Distribuição das notas" [items]="ratingColumns()" />
+      } @else {
+        <p class="px-4 pb-4 pt-1 text-sm text-gray-11">Nenhuma avaliação ainda.</p>
+      }
+    </section>
+
+    @if (completionTypes().length) {
+      <section class="border-b border-gray-6" aria-labelledby="stats-completion">
+        <h2 id="stats-completion" class="px-4 pb-1 pt-4 text-base font-medium text-gray-12">Tipos de conclusão</h2>
+        <ui-stats-bar-list label="Tipos de conclusão dos jogos zerados" [items]="completionTypes()" [unit]="['jogo', 'jogos']" />
+      </section>
+    }
+  }
+</section>

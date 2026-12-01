@@ -26,6 +26,7 @@ import { appwrite } from '../../../../shared/infra/appwrite/appwrite.client';
 import { NotificationStore } from '../../../system/notifications/notification.store';
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { UiLoading } from '../../../../shared/ui/loading';
+import { ReportAction } from '../../../../shared/app/safety/report-action';
 import {
   CommentService,
   CommentThread,
@@ -47,6 +48,7 @@ import {
     RouterLink,
     RelativeTimePipe,
     UiLoading,
+    ReportAction,
   ],
   template: `
     <div
@@ -320,6 +322,12 @@ import {
                 <i class="ph ph-trash"></i>
               </button>
             }
+            <app-report-action
+              [targetType]="isCommentMode() ? 'comment' : 'entry_comment'"
+              [targetId]="comment.$id"
+              [ownerProfileId]="comment.profileId"
+              [subject]="'o comentário de @' + (comment.userProfile?.gamertag || 'jogador')"
+            />
           </div>
           @if (replyingTo() === comment.$id) {
             <form class="mt-3" (submit)="submitReply($event, comment)">

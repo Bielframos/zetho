@@ -9,6 +9,7 @@ import {
   ShareFormat,
   ShareFounderData,
   ShareLibraryData,
+  ShareCompatibilityData,
   ShareListData,
   ShareReviewData,
   ShareZereiData,
@@ -223,6 +224,46 @@ type StarKind = 'full' | 'half' | 'empty';
         </div>
       }
 
+      <!-- ===================== COMPATIBILIDADE ===================== -->
+      @if (data().kind === 'compatibility') {
+        <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-10 text-center">
+          <div class="flex items-center">
+            <img
+              [src]="avatarUrl()"
+              alt=""
+              class="rounded-full object-cover ring-2 ring-gray-6"
+              [style.width.px]="format() === 'story' ? 104 : 72"
+              [style.height.px]="format() === 'story' ? 104 : 72"
+            />
+            <img
+              [src]="otherAvatarUrl()"
+              alt=""
+              class="-ml-4 rounded-full object-cover ring-2 ring-gray-6"
+              [style.width.px]="format() === 'story' ? 104 : 72"
+              [style.height.px]="format() === 'story' ? 104 : 72"
+            />
+          </div>
+          <p class="w-full break-words text-lg leading-tight text-gray-12">
+            {{ '@' + compat().author.gamertag }} e {{ '@' + compat().other.gamertag }}
+          </p>
+          <div class="flex flex-col items-center gap-2">
+            <p
+              class="font-semibold leading-none tabular-nums text-gray-12"
+              [style.fontSize.px]="format() === 'story' ? 120 : 80"
+            >
+              {{ compat().score }}%
+            </p>
+            <p class="text-xs uppercase tracking-[0.22em] text-gray-11">de compatibilidade</p>
+          </div>
+          <div class="flex items-center gap-3 text-sm text-gray-11">
+            <span class="h-px w-8" [style.background]="bg().accent"></span>
+            {{ compat().commonGames }} {{ compat().commonGames === 1 ? 'jogo' : 'jogos' }} em comum
+            · {{ compat().commonRated }} {{ compat().commonRated === 1 ? 'nota comparada' : 'notas comparadas' }}
+            <span class="h-px w-8" [style.background]="bg().accent"></span>
+          </div>
+        </div>
+      }
+
       <!-- ========================= WATERMARK ========================= -->
       @if (data().kind === 'founder') {
         <p class="px-10 pb-8 pt-4 text-center text-xs text-gray-11">zetho.app</p>
@@ -275,7 +316,20 @@ export class UiShareCard {
         return 'Biblioteca';
       case 'list':
         return 'Lista';
+      case 'compatibility':
+        return 'Compatibilidade';
     }
+  });
+
+  compat = computed(() => this.data() as ShareCompatibilityData);
+
+  otherAvatarUrl = computed(() => {
+    const d = this.data();
+    if (d.kind !== 'compatibility') return null;
+    const size = 208;
+    return d.other.avatarUrl
+      ? this.share.proxyImage(d.other.avatarUrl, size, size)
+      : this.share.initialsAvatar(d.other.gamertag, size);
   });
 
   coverUrl = computed(() => {
@@ -286,7 +340,8 @@ export class UiShareCard {
 
   avatarUrl = computed(() => {
     const author = this.data().author;
-    const size = this.data().kind === 'founder' ? 400 : 96;
+    const kind = this.data().kind;
+    const size = kind === 'founder' ? 400 : kind === 'compatibility' ? 208 : 96;
     if (author.avatarUrl) return this.share.proxyImage(author.avatarUrl, size, size);
     return this.share.initialsAvatar(author.gamertag, size);
   });

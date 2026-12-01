@@ -10,7 +10,7 @@
       <div>
         <h1 class="text-2xl text-gray-12">Rankings</h1>
         <p class="text-sm text-gray-11">
-          Acompanhe os jogadores com mais Z-Coins acumulados e veja quem zerou mais jogos na sua rede.
+          Veja quem mais ganhou Z-Coins com atividade nesta semana e quem zerou mais jogos na sua rede.
         </p>
       </div>
     </div>
@@ -61,6 +61,19 @@
             {{ resetsInString }}
           </div>
         </article>
+
+        <p
+          class="flex items-start gap-2 px-4 py-3 text-sm leading-6 text-gray-11"
+          data-testid="ranking-criteria"
+        >
+          <i class="ph ph-info mt-1 shrink-0 text-blue-11" aria-hidden="true"></i>
+          <span>
+            Contam só as Z-Coins ganhas com atividade desde domingo: registrar,
+            jogar e zerar jogos, avaliar, curtir, comentar e montar listas.
+            Bônus de boas-vindas, login diário, convites, insígnias e reembolsos
+            ficam de fora.
+          </span>
+        </p>
 
         <ol class="flex flex-col divide-y divide-gray-6 h-fit">
           @for (leader of board.leaders; track leader.userId) {
@@ -115,6 +128,10 @@
                   {{ leader.zcoins }}
                 </div>
               </div>
+            </li>
+          } @empty {
+            <li class="px-4 py-8 text-center text-sm text-gray-11">
+              Ninguém pontuou com atividade nesta semana ainda.
             </li>
           }
         </ol>

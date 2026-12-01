@@ -85,6 +85,14 @@ export class ListsRepository {
     );
   }
 
+  updateItemNote(listId: string, itemId: string, note: string | null) {
+    return this.api.request<ZereiListItemRow>(
+      `social/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(itemId)}/note`,
+      'PATCH',
+      { note },
+    );
+  }
+
   deleteItem(listId: string, itemId: string) {
     return this.api.request<ZereiListRow>(
       `social/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(itemId)}`,

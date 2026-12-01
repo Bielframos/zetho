@@ -15,6 +15,19 @@ import { UiLoading } from '../../../../shared/ui/loading';
 import { ListPage } from './list';
 
 @Component({
+  selector: 'app-report-action',
+  standalone: true,
+  template: '<span data-testid="report-list"></span>',
+})
+class MockReportAction {
+  @Input() targetType = '';
+  @Input() targetId = '';
+  @Input() subject = '';
+  @Input() variant = '';
+  @Input() buttonClass = '';
+}
+
+@Component({
   selector: 'ui-draggable-list',
   standalone: true,
   template: '',
@@ -148,6 +161,7 @@ describe('ListPage', () => {
             ReactiveFormsModule,
             MockAppListMenu,
             MockUiShareModal,
+            MockReportAction,
           ],
         },
       })

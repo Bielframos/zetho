@@ -6,6 +6,7 @@ import {
   PLATFORM_ID,
   effect,
   inject,
+  input,
   model,
 } from '@angular/core';
 
@@ -23,6 +24,8 @@ const locks = new WeakMap<Document, { count: number; overflow: string }>();
 })
 export class UiSheet {
   sheetOpen = model(false);
+  /** Opcional: quem recebe o foco ao fechar (padrão: o elemento focado ao abrir). */
+  sheetReturnFocus = input<HTMLElement | null | undefined>(null);
   private readonly panel =
     inject<ElementRef<HTMLDialogElement>>(ElementRef).nativeElement;
   private readonly document = inject(DOCUMENT);
@@ -95,8 +98,10 @@ export class UiSheet {
       }
       this.locked = false;
     }
-    if (wasOpen && this.trigger?.isConnected)
-      this.trigger.focus({ preventScroll: true });
+    const target = this.sheetReturnFocus()?.isConnected
+      ? this.sheetReturnFocus()
+      : this.trigger;
+    if (wasOpen && target?.isConnected) target.focus({ preventScroll: true });
   }
 
   onCancel(event: Event) {

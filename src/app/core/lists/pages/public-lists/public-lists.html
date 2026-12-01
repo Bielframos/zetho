@@ -16,6 +16,27 @@
     </div>
   </header>
 
+  <nav
+    class="grid grid-cols-2 border-b border-gray-6"
+    role="tablist"
+    aria-label="Ordem das listas"
+  >
+    @for (option of views; track option.id) {
+    <button
+      type="button"
+      role="tab"
+      class="border-b-2 px-4 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
+      [class.border-blue-9]="view() === option.id"
+      [class.border-transparent]="view() !== option.id"
+      [class.text-gray-12]="view() === option.id"
+      [class.text-gray-11]="view() !== option.id"
+      [attr.aria-selected]="view() === option.id"
+      (click)="selectView(option.id)"
+    >
+      {{ option.label }}
+    </button>
+    }
+  </nav>
 
   @if (loading()) {
   <div
@@ -46,12 +67,14 @@
   } @else if (lists().length === 0) {
   <div class="flex flex-col items-center gap-2 px-4 py-12 text-center">
     <i class="ph ph-list-dashes text-3xl text-gray-10" aria-hidden="true"></i>
-    <p class="text-gray-11">Ainda não há listas públicas para descobrir.</p>
+    <p class="text-gray-11">
+      {{ view() === 'trending' ? 'Ainda não há listas em alta.' : 'Ainda não há listas públicas para descobrir.' }}
+    </p>
   </div>
   } @else {
   <ul
     class="grid grid-cols-1 divide-y divide-gray-6 sm:grid-cols-2 sm:divide-y-0"
-    aria-label="Listas públicas"
+    [attr.aria-label]="view() === 'trending' ? 'Listas em alta' : 'Listas públicas'"
   >
     @for (list of lists(); track list.$id) {
     <li class="border-gray-6 sm:border-b sm:odd:border-r">
@@ -159,7 +182,7 @@
       Tentar novamente
     </button>
   </div>
-  } @else if (!hasMore()) {
+  } @else if (!hasMore() && view() === 'recent') {
   <p class="px-4 py-4 text-center text-sm text-gray-10">
     Todas as {{ total() }} listas foram carregadas.
   </p>

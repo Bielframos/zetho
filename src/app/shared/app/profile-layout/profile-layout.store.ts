@@ -4,7 +4,9 @@ import { filter } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class ProfileLayoutStore {
-  private knownTabs = ['games', 'listas', 'conexoes'];
+  private knownTabs = ['games', 'listas', 'conexoes', 'reviews', 'conquistas', 'diario', 'estatisticas'];
+  /** Subpáginas que pertencem a uma aba (`/player/:gamertag/<seção>/...`). */
+  private sectionTabs: Record<string, string> = {};
 
   currentTab = signal<string | undefined>('');
   sidebarComponent = signal<any | null>(null);
@@ -24,7 +26,9 @@ export class ProfileLayoutStore {
         const lastSegment = segments.at(-1);
 
         this.currentTab.set(
-          this.knownTabs.includes(lastSegment || '') ? lastSegment : 'games',
+          this.knownTabs.includes(lastSegment || '')
+            ? lastSegment
+            : (this.sectionTabs[segments[2] ?? ''] ?? 'games'),
         );
       });
   }

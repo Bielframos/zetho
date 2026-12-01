@@ -11,7 +11,7 @@
     }
 
     <input
-      [type]="type"
+      [type]="inputType"
       [attr.autocomplete]="autocomplete || null"
       [attr.aria-describedby]="describedBy"
       [attr.aria-invalid]="invalid || null"
@@ -32,6 +32,26 @@
         'border border-line-strong': variant === 'secondary'
       }"
       [class.pl-12]="icon"
+      [class.pr-12]="canReveal"
     />
+    @if (canReveal) {
+    <button
+      type="button"
+      class="ui-ghost-btn absolute right-0.5 rounded-lg"
+      data-size="icon"
+      aria-label="Mostrar senha"
+      [attr.aria-pressed]="revealed"
+      [attr.aria-controls]="id || name"
+      [disabled]="disabled"
+      (click)="toggleReveal()"
+    >
+      <i
+        class="ph"
+        [class.ph-eye]="!revealed"
+        [class.ph-eye-slash]="revealed"
+        aria-hidden="true"
+      ></i>
+    </button>
+    }
   </div>
 </div>

@@ -8,6 +8,11 @@ import { AuthStore } from '../../../auth/auth.store';
 import { SeoService } from '../../../system/seo/seo.service';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { GameplaySessionsService } from '../../gameplay-sessions.service';
+import {
+  buildSessionIcs,
+  downloadSessionIcs,
+  sessionShareUrl,
+} from '../../session-calendar';
 
 @Component({
   selector: 'app-session-detail-page',
@@ -29,6 +34,11 @@ export class SessionDetailPage {
   readonly isFull = computed(() => {
     const session = this.session();
     return !!session && session.confirmedCount >= session.maxPlayers;
+  });
+  readonly isHost = computed(() => {
+    const session = this.session();
+    const profileId = this.authStore.profile()?.$id;
+    return !!session && !!profileId && session.hostProfileId === profileId;
   });
 
   constructor() {
@@ -84,6 +94,23 @@ export class SessionDetailPage {
   requestToJoin() {
     const id = this.session()?.$id;
     if (id) void this.sessionsService.requestToJoin(id);
+  }
+
+  /**
+   * Só roda no navegador (clique). A página pública nunca recebe o link de
+   * voz; o calendário leva o endereço da Jogatina.
+   */
+  addToCalendar() {
+    const session = this.session();
+    if (!session || typeof window === 'undefined') return;
+    downloadSessionIcs(
+      session.title,
+      buildSessionIcs(session, {
+        sessionUrl: sessionShareUrl(window.location.origin, session),
+        host: window.location.hostname,
+        includeVoiceUrl: false,
+      }),
+    );
   }
 
   formattedDate() {

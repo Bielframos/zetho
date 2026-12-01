@@ -195,7 +195,9 @@ export class CommentsController {
 
     if (!newComment) return;
 
-    void this.zCoinsService.applyInput('engaged').catch(() => undefined);
+    void this.zCoinsService
+      .applyInput('engaged', newComment.$id)
+      .catch(() => undefined);
 
     if (!parentId) {
       this.rootComments.update((list) => [newComment, ...list]);

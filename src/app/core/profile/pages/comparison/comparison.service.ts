@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SocialApi } from '../../../../shared/infra/social-api';
+import type { ComparisonSummary } from './compatibility';
 
 export type ComparisonView = 'common' | 'opinions' | 'discoveries';
 export type ComparisonOrder = 'similar' | 'different';
@@ -10,8 +11,10 @@ export interface ComparisonRow {
   difference: number | null;
 }
 export interface ComparisonPageResult {
-  me: { id: string; gamertag: string };
-  other: { id: string; gamertag: string };
+  me: { id: string; gamertag: string; avatarUrl?: string | null };
+  other: { id: string; gamertag: string; avatarUrl?: string | null };
+  /** Ingredientes do índice de compatibilidade (ausente em APIs antigas). */
+  summary?: ComparisonSummary;
   rows: ComparisonRow[];
   total: number;
   offset: number;
