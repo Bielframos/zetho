@@ -4,6 +4,7 @@ import { FollowControl } from '../../../../shared/ui/follow-control';
 import { SeoService } from '../../../system/seo/seo.service';
 import { FeedReviewContent } from '../../../ratings/components/feed-review-content';
 import { FeedReviewVotes } from '../../../ratings/components/feed-review-votes';
+import { ReviewSpoilerGate } from '../../../ratings/components/review-spoiler-gate';
 import {
   afterNextRender,
   Component,
@@ -26,10 +27,12 @@ import {
   CommentVoteState,
   DashboardFeedItem,
   DashboardService,
-  FeedScope,
+  FeedTab,
   FeedGameStatus,
   SuggestedConnection,
 } from '../../dashboard.service';
+import { DashboardFeedStore } from './dashboard-feed.store';
+import { ContinuePlaying } from './continue-playing';
 import { NotificationStore } from '../../../system/notifications/notification.store';
 import { appwrite } from '../../../../shared/infra/appwrite/appwrite.client';
 import { OnboardingResume } from '../../../onboarding/onboarding-resume';
@@ -54,8 +57,10 @@ const STATUS_ICONS: Record<FeedGameStatus, string> = {
   imports: [UiFounderBadge, FollowControl,
     EmailConfirmationNotice,
     OnboardingResume,
+    ContinuePlaying,
     FeedReviewContent,
     FeedReviewVotes,
+    ReviewSpoilerGate,
     RouterLink,
     RelativeTimePipe,
     NgTemplateOutlet,
@@ -67,19 +72,26 @@ const STATUS_ICONS: Record<FeedGameStatus, string> = {
     UpperCasePipe,
   ],
   templateUrl: './dashboard.html',
+  providers: [DashboardFeedStore],
 })
 export class DashboardPage implements OnDestroy {
   authStore = inject(AuthStore);
   dashboardService = inject(DashboardService);
   private notification = inject(NotificationStore);
+  readonly feedStore = inject(DashboardFeedStore);
 
-  feed = signal<DashboardFeedItem[]>([]);
-  activeFeedScope = signal<FeedScope>('connections');
-  loadingFeed = signal(false);
-  feedPage = signal(1);
-  feedCursor = signal<string | null>(null);
-  hasMoreFeed = signal(false);
-  loadingMoreFeed = signal(false);
+  readonly feedTabs: { id: FeedTab; label: string }[] = [
+    { id: 'connections', label: 'Conexões' },
+    { id: 'trending', label: 'Em alta' },
+    { id: 'mine', label: 'Meus registros' },
+  ];
+
+  // Aliases do estado paginado (store) usados pelo template e pelas ações.
+  feed = this.feedStore.items;
+  activeFeedScope = this.feedStore.tab;
+  loadingFeed = this.feedStore.loading;
+  hasMoreFeed = this.feedStore.hasMore;
+  loadingMoreFeed = this.feedStore.loadingMore;
   updatingCommentVoteIds = signal<Set<string>>(new Set());
   updatingEntryLikeIds = signal<Set<string>>(new Set());
   selectedEntry = signal<DashboardFeedItem | null>(null);
@@ -92,7 +104,6 @@ export class DashboardPage implements OnDestroy {
   // Sentinela observada para o carregamento infinito.
   private sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   private observer?: IntersectionObserver;
-  private feedRequestId = 0;
 
   get profile() {
     return this.authStore.profile();
@@ -106,7 +117,6 @@ export class DashboardPage implements OnDestroy {
       description:
         'Acompanhe jogos, reviews e novidades dos jogadores que você segue.',
     });
-    void this.loadFeed();
     void this.loadSuggestedConnections();
 
     afterNextRender(() => this.setupInfiniteScroll());
@@ -148,69 +158,18 @@ export class DashboardPage implements OnDestroy {
   }
 
   // ------------------------------------------------------------------
-  // Feed
+  // Feed (paginação e invalidação ficam no DashboardFeedStore)
   // ------------------------------------------------------------------
-  private async loadFeed() {
-    const requestId = ++this.feedRequestId;
-    const scope = this.activeFeedScope();
-    this.loadingFeed.set(true);
-    try {
-      const res = await this.dashboardService.getPersonalFeed(1, 12, scope);
-      if (requestId !== this.feedRequestId) return;
-      this.feed.set(res.items);
-      this.hasMoreFeed.set(res.hasMore);
-      this.feedPage.set(1);
-      this.feedCursor.set(res.nextCursor ?? null);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      if (requestId === this.feedRequestId) this.loadingFeed.set(false);
-    }
-  }
-
-  setFeedScope(scope: FeedScope) {
+  setFeedScope(scope: FeedTab) {
     if (scope === this.activeFeedScope()) return;
-    this.activeFeedScope.set(scope);
-    this.feed.set([]);
-    this.hasMoreFeed.set(false);
-    this.feedPage.set(1);
-    this.feedCursor.set(null);
     this.selectedEntry.set(null);
     this.selectedComment.set(null);
     this.expandedCommentIds.set(new Set());
-    void this.loadFeed();
+    this.feedStore.select(scope);
   }
 
-  async loadMoreFeed() {
-    if (this.loadingMoreFeed() || !this.hasMoreFeed()) return;
-
-    this.loadingMoreFeed.set(true);
-    const nextPage = this.feedPage() + 1;
-    const requestId = this.feedRequestId;
-    const scope = this.activeFeedScope();
-
-    try {
-      const res = await this.dashboardService.getPersonalFeed(
-        nextPage,
-        12,
-        scope,
-        scope === 'connections' ? this.feedCursor() : null,
-      );
-      if (
-        requestId !== this.feedRequestId ||
-        scope !== this.activeFeedScope()
-      ) {
-        return;
-      }
-      this.feed.update((prev) => [...prev, ...res.items]);
-      this.hasMoreFeed.set(res.hasMore);
-      this.feedPage.set(nextPage);
-      this.feedCursor.set(res.nextCursor ?? null);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      if (requestId === this.feedRequestId) this.loadingMoreFeed.set(false);
-    }
+  loadMoreFeed() {
+    return this.feedStore.loadMore();
   }
 
   latestCovers(list: {

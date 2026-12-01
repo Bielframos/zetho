@@ -64,7 +64,20 @@ import { TiptapEditorDirective } from 'ngx-tiptap';
       color: white;
     }
 
+    .tiptap-placeholder {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      margin: 0;
+      color: var(--color-gray-10);
+      line-height: 1.6;
+      pointer-events: none;
+      user-select: none;
+    }
+
     .tiptap-content {
+      display: block;
       padding: 12px 16px;
       min-height: 150px;
       max-height: 400px;
@@ -156,6 +169,13 @@ export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
     this.editor = new Editor({
       extensions: [StarterKit],
       content: this.content,
+      editorProps: {
+        attributes: {
+          role: 'textbox',
+          'aria-multiline': 'true',
+          ...(this.placeholder ? { 'aria-label': this.placeholder } : {}),
+        },
+      },
       onUpdate: ({ editor }) => {
         this.contentChange.emit(editor.getHTML());
       },

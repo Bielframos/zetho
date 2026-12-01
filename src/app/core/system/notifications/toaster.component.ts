@@ -1,11 +1,12 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { NotificationStore } from './notification.store';
 
 @Component({
   selector: 'app-toaster',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   template: `
     <div
       class="fixed right-4 bottom-4 z-50 flex flex-col gap-2 w-[22rem] max-w-[calc(100vw-2rem)] pointer-events-none"
@@ -34,6 +35,16 @@ import { NotificationStore } from './notification.store';
 
           <div class="flex-1 text-sm leading-5 text-gray-11 pt-1">
             {{ n.message }}
+            @if (n.action; as action) {
+              <a
+                [routerLink]="action.link"
+                [queryParams]="action.queryParams ?? null"
+                (click)="store.dismiss(n.id)"
+                class="mt-1 block w-fit rounded text-blue-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              >
+                {{ action.label }}
+              </a>
+            }
           </div>
           <button
             class="text-xs text-gray-11 hover:text-gray-12 hover:cursor-pointer mt-1"

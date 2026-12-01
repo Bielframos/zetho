@@ -61,9 +61,25 @@ export class UiInput implements ControlValueAccessor {
   @Input() step: number | string | null = null;
   @Input({ transform: booleanAttribute }) hideNumberControls = false;
   @Input() variant: 'primary' | 'secondary' = 'primary';
+  /** Em campos de senha, mostra um botão para exibir ou ocultar o texto. */
+  @Input({ transform: booleanAttribute }) revealable = false;
 
   // Valor interno do input
   value = '';
+  revealed = false;
+
+  get canReveal() {
+    return this.revealable && this.type === 'password';
+  }
+
+  get inputType() {
+    return this.canReveal && this.revealed ? 'text' : this.type;
+  }
+
+  toggleReveal() {
+    this.revealed = !this.revealed;
+    this.changeDetector.markForCheck();
+  }
 
   // Métodos padrão do ControlValueAccessor
   onChange = (value: any) => {};

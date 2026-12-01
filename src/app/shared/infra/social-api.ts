@@ -31,7 +31,11 @@ export class SocialApi {
     });
     if (!response.ok) {
       const message = await response.text();
-      throw new Error(message || `API request failed (${response.status})`);
+      // `status` é aditivo: permite distinguir rota inexistente (API antiga).
+      throw Object.assign(
+        new Error(message || `API request failed (${response.status})`),
+        { status: response.status },
+      );
     }
     if (response.status === 204) return undefined as T;
     const content = await response.text();

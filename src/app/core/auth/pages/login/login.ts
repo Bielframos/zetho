@@ -6,10 +6,12 @@ import { UiInput } from '../../../../shared/ui/input/input';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { AuthStore } from '../../auth.store';
 import { themeCampaignId } from '../../../themes/theme-campaign-route';
+import { OAuthButtons } from '../../components/oauth-buttons';
+import { navigateAfterSignIn } from '../../post-sign-in';
 
 @Component({
   selector: 'app-login-page',
-  imports: [UiInput, FormsModule, RouterLink, UiLoading],
+  imports: [UiInput, FormsModule, RouterLink, UiLoading, OAuthButtons],
   templateUrl: './login.html',
   host: {
     class: 'flex w-full flex-1',
@@ -21,6 +23,7 @@ export class LoginPage {
   private readonly route = inject(ActivatedRoute);
   intent = inject(ContentIntentService);
   readonly campaignId = themeCampaignId(this.route.snapshot.queryParamMap.get('tema'));
+  readonly founder = this.route.snapshot.queryParamMap.get('founder') === '1';
 
   email = '';
   password = '';
@@ -39,19 +42,17 @@ export class LoginPage {
 
     try {
       await this.authStore.login(this.email, this.password);
-      if (this.route.snapshot.queryParamMap.get('founder') === '1') {
-        await this.router.navigate(['/fundador']);
-      } else if (this.campaignId) {
-        await this.router.navigate(['/temas', this.campaignId]);
-      } else {
-        const owner = this.authStore.profile?.()?.fingerprint;
-        if (owner) this.intent.bind(owner);
-        const target = this.intent.returnPath(owner);
-        if (target) await this.router.navigateByUrl(target);
-        else await this.router.navigate(['/feed']);
-      }
+      await navigateAfterSignIn(
+        this.router,
+        this.intent,
+        this.authStore.profile?.()?.fingerprint,
+        { founder: this.founder, campaign: this.campaignId },
+      );
     } catch (e: any) {
-      if (e.code === 401)
+      if (e?.code === 'profile_pending')
+        // The account exists without a profile: finish it by choosing a gamertag.
+        await this.router.navigate(['/entrar/gamertag']);
+      else if (e.code === 401)
         this.result.set({
           error: true,
           message: 'Verifique o e-mail e senha inseridos.',

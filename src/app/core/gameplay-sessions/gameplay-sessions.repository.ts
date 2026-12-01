@@ -3,10 +3,16 @@ import { environment } from '../../../environments/environment';
 import { AuthStore } from '../auth/auth.store';
 import {
   CreateSessionDto,
+  CreatedSessionResult,
   GameplaySession,
   ParticipantAction,
+  SessionListPage,
+  SessionListType,
   SessionParticipant,
+  SessionTimeframe,
+  UpdateSessionDto,
 } from './gameplay-sessions.types';
+import type { LinkedNotificationType } from '../system/notifications/notification-kinds';
 
 export interface GameplayNotificationDto {
   $id: string;
@@ -19,9 +25,12 @@ export interface GameplayNotificationDto {
     | 'session_update'
     | 'entry_comment'
     | 'game_comment'
+    | 'badge_unlocked'
+    | LinkedNotificationType
     | 'system';
   read: boolean;
   $createdAt: string;
+  actorCount?: number | null;
   entityId?: string;
   participantId?: string;
   actionStatus?: string;
@@ -70,6 +79,62 @@ export class GameplaySessionsRepository {
     return response.rows ?? [];
   }
 
+  /** Página de `/sessions`; `hasMore` é estimado se a API ainda não o enviar. */
+  async getSessionsPage(params: {
+    type: SessionListType;
+    when: SessionTimeframe;
+    page: number;
+    limit: number;
+    gameId?: string;
+  }): Promise<SessionListPage> {
+    const query = new URLSearchParams({
+      type: params.type,
+      when: params.when,
+      page: String(params.page),
+      limit: String(params.limit),
+    });
+    if (params.gameId) query.set('gameId', params.gameId);
+    const response = await this.fetchApi<{
+      rows?: GameplaySession[];
+      total?: number;
+      hasMore?: boolean;
+    }>(`api/gameplay-sessions?${query.toString()}`);
+    const rows = response.rows ?? [];
+    return {
+      rows,
+      total: response.total ?? rows.length,
+      hasMore: response.hasMore ?? rows.length >= params.limit,
+    };
+  }
+
+  /** Próximas Jogatinas públicas de um jogo; também funciona sem login. */
+  async getPublicUpcomingSessions(params: {
+    gameId: string;
+    page?: number;
+    limit?: number;
+  }): Promise<SessionListPage> {
+    const query = new URLSearchParams({
+      gameId: params.gameId,
+      page: String(params.page ?? 1),
+      limit: String(params.limit ?? 5),
+    });
+    const response = await this.fetchApi<{
+      rows?: GameplaySession[];
+      total?: number;
+      hasMore?: boolean;
+    }>(
+      `api/gameplay-sessions/public?${query.toString()}`,
+      {},
+      { auth: this.authStore.isAuthenticated() },
+    );
+    const rows = response.rows ?? [];
+    return {
+      rows,
+      total: response.total ?? rows.length,
+      hasMore: response.hasMore ?? false,
+    };
+  }
+
   async getSessionById(id: string): Promise<GameplaySession> {
     return await this.fetchApi<GameplaySession>(`api/gameplay-sessions/${id}`);
   }
@@ -82,12 +147,25 @@ export class GameplaySessionsRepository {
     );
   }
 
-  async createSession(dto: CreateSessionDto): Promise<GameplaySession> {
-    const created = await this.fetchApi<GameplaySession>(
+  async createSession(
+    dto: CreateSessionDto,
+  ): Promise<{ session: GameplaySession; created: CreatedSessionResult }> {
+    const created = await this.fetchApi<CreatedSessionResult>(
       'api/gameplay-sessions',
       { method: 'POST', body: JSON.stringify(dto) },
     );
-    return await this.getSessionById(created.$id);
+    return { session: await this.getSessionById(created.$id), created };
+  }
+
+  async updateSession(
+    sessionId: string,
+    dto: UpdateSessionDto,
+  ): Promise<GameplaySession> {
+    await this.fetchApi(
+      `api/gameplay-sessions/${encodeURIComponent(sessionId)}`,
+      { method: 'PATCH', body: JSON.stringify(dto) },
+    );
+    return await this.getSessionById(sessionId);
   }
 
   async requestToJoin(sessionId: string): Promise<void> {

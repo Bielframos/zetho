@@ -1,6 +1,8 @@
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
+import { ReportAction } from '../../../../shared/app/safety/report-action';
 import { FeedReviewContent } from '../../components/feed-review-content';
 import { FeedReviewVotes } from '../../components/feed-review-votes';
+import { ReviewSpoilerGate } from '../../components/review-spoiler-gate';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { InfiniteScrollDirective } from '../../../../shared/ui/infinite-scroll';
@@ -26,6 +28,8 @@ const PAGE_SIZE = 12;
     RouterLink,
     UiLoading,
     UiSkeleton,
+    ReviewSpoilerGate,
+    ReportAction,
   ],
   templateUrl: './reviews-feed.html',
 })

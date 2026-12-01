@@ -73,65 +73,102 @@
         tabindex="-1"
         class="text-3xl leading-tight"
       >
-        Qual jogo faz parte da sua história?
+        Quais jogos fazem parte da sua história?
       </h1>
       <p class="mt-2 text-gray-11">
-        Comece com um jogo que você está jogando, quer jogar ou já zerou. Você
-        pode mudar tudo depois.
+        Escolha como marcar e toque nas capas. Você pode mudar tudo depois.
       </p>
     </div>
-    @if (markedCount()) {
-    <section aria-label="Jogos na sua estante" class="border-y border-gray-6">
-      <p class="py-3 text-sm text-blue-11" role="status">
-        {{ markedCount() }} {{ markedCount() === 1 ? 'jogo salvo' : 'jogos
-        salvos' }} na sua estante
+    <fieldset
+      class="sticky top-0 z-10 -mx-4 border-b border-gray-6 bg-gray-1/95 px-4 py-3 backdrop-blur"
+    >
+      <legend class="sr-only">Marcar jogos como</legend>
+      <div class="grid grid-cols-3 gap-2">
+        @for (option of statusOptions; track option.value) {
+        <label class="cursor-pointer">
+          <input
+            type="radio"
+            name="onboarding-status"
+            class="peer sr-only"
+            [value]="option.value"
+            [checked]="activeStatus() === option.value"
+            (change)="selectStatus(option.value)"
+          />
+          <span
+            class="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-6 px-2 text-sm text-gray-11 transition-colors peer-checked:border-blue-9 peer-checked:bg-blue-3 peer-checked:text-blue-11 peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring"
+          >
+            <i class="ph {{ option.icon }}" aria-hidden="true"></i>
+            {{ option.label }}
+          </span>
+        </label>
+        }
+      </div>
+    </fieldset>
+    <section aria-labelledby="shelf-title" class="border-b border-gray-6 pb-4">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="shelf-title" class="text-sm text-gray-12">Sua estante</h2>
+        <p class="text-xs tabular-nums text-gray-11">
+          {{ markedCount() }} de {{ shelfGoal }}
+        </p>
+      </div>
+      <div class="mt-2 h-1 rounded-full bg-gray-4" aria-hidden="true">
+        <div
+          class="h-1 rounded-full bg-blue-9 transition-[width]"
+          [style.width.%]="goalProgress()"
+        ></div>
+      </div>
+      <p class="mt-2 text-xs text-gray-11" role="status">
+        {{ markedCount() >= shelfGoal ? 'Ótimo começo! Adicione quantos quiser.'
+        : markedCount() ? (markedCount() === 1 ? '1 jogo salvo' : markedCount()
+        + ' jogos salvos') + '. Escolha pelo menos ' + shelfGoal + ' para
+        começar bem.' : 'Escolha pelo menos ' + shelfGoal + ' jogos para
+        começar bem.' }}
       </p>
-      <ul class="divide-y divide-gray-6">
+      @if (markedCount()) {
+      <ul class="mt-3 flex gap-2 overflow-x-auto pb-1">
         @for (game of markedList(); track game.$id) {
-        <li class="flex items-center gap-3 py-3">
+        <li
+          class="flex w-44 shrink-0 items-center gap-2 rounded-lg border border-gray-6 py-1 pl-1"
+        >
           @if (game.coverUrl) {
           <img
             [src]="game.coverUrl"
             alt=""
-            class="h-16 w-12 rounded object-cover"
+            class="h-12 w-9 shrink-0 rounded object-cover"
           />
+          } @else {
+          <span
+            aria-hidden="true"
+            class="flex h-12 w-9 shrink-0 items-center justify-center rounded bg-gray-3"
+            ><i class="ph ph-game-controller text-gray-10"></i
+          ></span>
           }
           <div class="min-w-0 flex-1">
-            <p class="text-sm">{{ game.name }}</p>
-            <label class="sr-only" [for]="'saved-' + game.$id"
-              >Status de {{ game.name }}</label
-            >
-            <select
-              [id]="'saved-' + game.$id"
-              class="mt-2 min-h-11 max-w-full rounded-lg border border-gray-6 bg-gray-2 px-2 text-sm focus:ring-2 focus:ring-focus-ring"
-              [disabled]="pending().has(game.$id)"
-              (change)="onStatusChange(game, $event)"
-            >
-              @for (option of statusOptions; track option.value) {
-              <option
-                [value]="option.value"
-                [selected]="statusFor(game) === option.value"
-                [disabled]="option.value !== 'wishlist' && !canPlay(game)"
-              >
-                {{ option.label }}
-              </option>
-              } @if (statusFor(game) === 'dropped') {
-              <option value="dropped" selected>Abandonei</option>
-              } @if (statusFor(game) === 'backlog') {
-              <option value="backlog" selected>Na biblioteca</option>
-              }
-              <option value="" [selected]="!statusFor(game)">
-                Remover da estante
-              </option>
-            </select>
+            <p class="truncate text-xs text-gray-12">{{ game.name }}</p>
+            <p class="text-xs text-gray-11">
+              {{ statusLabel(statusFor(game)) }}
+            </p>
           </div>
           @if (pending().has(game.$id)) {
-          <ui-loading [inline]="true" size="sm"></ui-loading> }
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center">
+            <ui-loading [inline]="true" size="sm"></ui-loading>
+          </span>
+          } @else {
+          <button
+            type="button"
+            class="ui-ghost-btn shrink-0"
+            data-size="icon"
+            [attr.aria-label]="'Remover ' + game.name + ' da estante'"
+            (click)="removeGame(game)"
+          >
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+          }
         </li>
         }
       </ul>
+      }
     </section>
-    }
     <div>
       <label for="game-search" class="mb-2 block text-sm text-gray-11"
         >Busque um jogo</label
@@ -146,6 +183,7 @@
         (input)="onQueryInput($any($event.target).value)"
       />
     </div>
+    <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
     <div [attr.aria-busy]="searching()">
       <h2 class="mb-3 text-sm text-gray-11">
         {{ query().trim() ? 'Resultados da busca' : 'Algumas ideias para
@@ -158,59 +196,86 @@
       <button class="ui-secondary-btn" (click)="runSearch()">
         Tentar novamente
       </button>
-      } @else if (availableResults().length) {
-      <ul class="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
-        @for (game of availableResults(); track game.$id) {
+      } @else if (results().length) {
+      <ul class="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4">
+        @for (game of results(); track game.$id) {
         <li class="min-w-0">
-          @if (game.coverUrl) {
-          <img
-            [src]="game.coverUrl"
-            alt=""
-            class="aspect-[3/4] w-full rounded-lg object-cover"
-            loading="lazy"
-          />
-          } @else {
-          <div
-            aria-hidden="true"
-            class="flex aspect-[3/4] items-center justify-center rounded-lg border border-gray-6 bg-gray-3"
+          <button
+            type="button"
+            class="block w-full rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring aria-disabled:cursor-default"
+            [id]="'cover-' + game.$id"
+            [attr.aria-label]="game.name"
+            [attr.aria-pressed]="!!statusFor(game)"
+            [attr.aria-disabled]="pending().has(game.$id) || coverAction(game) === 'blocked' ? 'true' : null"
+            [attr.aria-describedby]="'cover-hint-' + game.$id"
+            (click)="toggleGame(game)"
           >
-            <i class="ph ph-game-controller text-3xl text-gray-10"></i>
-          </div>
-          }
-          <p class="mt-2 text-sm">{{ game.name }}</p>
-          <label class="sr-only" [for]="'result-' + game.$id"
-            >Adicionar {{ game.name }} à estante</label
-          >
-          <select
-            [id]="'result-' + game.$id"
-            class="mt-2 min-h-11 w-full rounded-lg border border-gray-6 bg-gray-2 px-1 text-xs focus:ring-2 focus:ring-focus-ring"
-            [disabled]="pending().has(game.$id)"
-            (change)="onStatusChange(game, $event)"
-          >
-            <option value="" disabled [selected]="!statusFor(game)">
-              {{ pending().has(game.$id) ? 'Salvando…' : 'Adicionar como…' }}
-            </option>
-            @for (option of statusOptions; track option.value) {
-            <option
-              [value]="option.value"
-              [selected]="statusFor(game) === option.value"
-              [disabled]="option.value !== 'wishlist' && !canPlay(game)"
+            <span
+              class="relative block aspect-[3/4] overflow-hidden rounded-lg border transition-colors"
+              [class]="statusFor(game) ? 'border-blue-9 ring-2 ring-blue-9' : 'border-gray-6'"
             >
-              {{ option.label }}
-            </option>
-            } @if (statusFor(game) === 'dropped') {
-            <option value="dropped" selected>Abandonei</option>
-            } @if (statusFor(game) === 'backlog') {
-            <option value="backlog" selected>Na biblioteca</option>
-            }
-          </select>
+              @if (game.coverUrl) {
+              <img
+                [src]="game.coverUrl"
+                alt=""
+                class="h-full w-full object-cover"
+                [class.opacity-40]="coverAction(game) === 'blocked'"
+                loading="lazy"
+                draggable="false"
+              />
+              } @else {
+              <span
+                aria-hidden="true"
+                class="flex h-full w-full items-center justify-center bg-gray-3"
+              >
+                <i class="ph ph-game-controller text-3xl text-gray-10"></i>
+              </span>
+              }
+              @if (statusFor(game); as status) {
+              <span
+                aria-hidden="true"
+                class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-blue-9 text-white shadow"
+              >
+                <i
+                  class="ph-fill {{ status === 'completed' ? 'ph-trophy' : status === 'playing' ? 'ph-game-controller' : status === 'wishlist' ? 'ph-shopping-bag' : 'ph-check' }} text-sm"
+                ></i>
+              </span>
+              }
+              @if (pending().has(game.$id)) {
+              <span
+                aria-hidden="true"
+                class="absolute inset-0 flex items-center justify-center bg-gray-1/60"
+              >
+                <ui-loading [inline]="true" size="sm"></ui-loading>
+              </span>
+              } @else if (coverAction(game) === 'blocked' && !statusFor(game)) {
+              <span
+                aria-hidden="true"
+                class="absolute inset-x-0 bottom-0 bg-gray-1/85 px-2 py-1 text-center text-xs text-gray-11"
+              >
+                Só em Quero jogar
+              </span>
+              }
+            </span>
+            <span class="mt-2 block text-sm leading-tight text-gray-12">{{
+              game.name
+            }}</span>
+            <span
+              aria-hidden="true"
+              class="mt-0.5 block min-h-4 text-xs text-blue-11"
+              >{{ statusLabel(statusFor(game)) }}</span
+            >
+          </button>
+          <span class="sr-only" [id]="'cover-hint-' + game.$id">{{
+            coverHint(game)
+          }}</span>
         </li>
         }
       </ul>
       } @else {
       <p role="status" class="text-sm text-gray-11">
         {{ query().trim().length === 1 ? 'Digite mais uma letra para buscar.' :
-        query().trim() ? 'Nenhum outro jogo encontrado. Experimente outro nome.'
+        query().trim() ? 'Nenhum jogo encontrado. Experimente outro nome.'
         : 'Busque um jogo pelo nome para começar.' }}
       </p>
       }

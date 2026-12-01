@@ -88,7 +88,7 @@ export class FollowControl {
   });
   constructor() {
     effect(() => {
-      const target = this.profileId(); this.auth.user(); this.store.ownerId();
+      const target = this.profileId(); this.auth.user(); this.store.ownerId(); this.visible();
       untracked(() => { this.expanded.set(false); void this.store.ensure(target); });
     });
   }

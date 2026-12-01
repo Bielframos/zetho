@@ -86,6 +86,12 @@
       }
     </button>
     }
+    <app-report-action
+      targetType="comment"
+      [targetId]="comment().$id"
+      [ownerProfileId]="comment().userProfile.$id"
+      [subject]="'o comentário de @' + comment().userProfile.gamertag"
+    />
   </div>
 
   <!-- Caixa de resposta -->

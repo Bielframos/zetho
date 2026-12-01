@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { UiLoading } from '../../../shared/ui/loading';
+import { UiShareLinkButton } from '../../../shared/ui/share-link-button';
 import { SeoService } from '../../system/seo/seo.service';
 import { NewsService } from '../news.service';
 import type { NewsDetail } from '../news.types';
@@ -22,7 +23,7 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
 @Component({
   selector: 'app-news-detail',
   standalone: true,
-  imports: [RouterLink, UiLoading, ContentGameCta],
+  imports: [RouterLink, UiLoading, ContentGameCta, UiShareLinkButton],
   template: `
     <main class="mx-auto min-h-dvh w-full max-w-3xl">
       @if (loading()) {
@@ -39,9 +40,12 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
             >
             <div class="mt-5 flex flex-wrap gap-2">
               @for (tag of item.tags; track tag) {
-                <span
-                  class="rounded-full bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
-                  >#{{ tag }}</span
+                <a
+                  routerLink="/noticias"
+                  [queryParams]="{ tag }"
+                  class="rounded-full bg-blue-3 px-2 py-0.5 text-xs text-blue-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  [attr.title]="'Ver notícias com a tag ' + tag"
+                  >#{{ tag }}</a
                 >
               }
             </div>
@@ -72,6 +76,12 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
                 </a>
               }
             </div>
+            <ui-share-link-button
+              class="mt-4"
+              [url]="shareUrl(item.slug)"
+              [title]="item.title"
+              [text]="item.subtitle"
+            />
           </header>
           @if (editorialImage(); as image) {
             <figure class="border-b border-gray-6 px-4 py-4">
@@ -273,6 +283,10 @@ export class NewsDetailPage implements OnDestroy {
   }
   ngOnDestroy() {
     this.seo.clearJsonLd('news-page');
+  }
+  /** Link canônico da notícia, o mesmo do `<link rel="canonical">`. */
+  shareUrl(slug: string) {
+    return this.seo.toAbsoluteUrl(`/noticias/${slug}`);
   }
   sourceHost(url: string) {
     try {

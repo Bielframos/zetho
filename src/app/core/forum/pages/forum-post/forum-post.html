@@ -104,6 +104,14 @@
                 <i class="ph ph-trash"></i>
               </button>
             </div>
+          } @else {
+            <app-report-action
+              targetType="comment"
+              variant="ghost"
+              [targetId]="rootPost.$id"
+              [ownerProfileId]="rootPost.author?.$id"
+              [subject]="'a publicação de @' + (rootPost.author?.gamertag || 'jogador')"
+            />
           }
         </div>
 
@@ -141,7 +149,9 @@
             }
 
             <div class="flex items-center justify-between text-xs text-gray-10">
-              <span>{{ editTextLength() }}/8000</span>
+              <app-forum-length-counter
+                [check]="editPostCheck()"
+              ></app-forum-length-counter>
               <div class="flex items-center gap-2">
                 <button
                   type="button"
@@ -277,14 +287,9 @@
               ></app-rich-text-editor>
             }
             <div class="flex items-center justify-between text-xs text-gray-10">
-              <span
-                [class.text-danger]="rootReplyTextLength() > 4000"
-                [class.text-success]="
-                  rootReplyTextLength() >= 3 && rootReplyTextLength() <= 4000
-                "
-              >
-                {{ rootReplyTextLength() }}/4000
-              </span>
+              <app-forum-length-counter
+                [check]="rootReplyCheck()"
+              ></app-forum-length-counter>
               <button
                 type="submit"
                 class="ui-primary-btn"
@@ -455,7 +460,9 @@
               ></app-rich-text-editor>
             }
             <div class="flex items-center justify-between text-xs text-gray-10">
-              <span>{{ editTextLength() }}/4000</span>
+              <app-forum-length-counter
+                [check]="editReplyCheck()"
+              ></app-forum-length-counter>
               <div class="flex items-center gap-2">
                 <button
                   type="button"
@@ -541,6 +548,13 @@
             >
               Excluir
             </button>
+          } @else {
+            <app-report-action
+              targetType="comment"
+              [targetId]="comment.$id"
+              [ownerProfileId]="comment.author?.$id"
+              [subject]="'a resposta de @' + (comment.author?.gamertag || 'jogador')"
+            />
           }
         </div>
 
@@ -557,7 +571,9 @@
               ></app-rich-text-editor>
             }
             <div class="flex items-center justify-between text-xs text-gray-10">
-              <span>{{ inlineReplyTextLength() }}/4000</span>
+              <app-forum-length-counter
+                [check]="inlineReplyCheck()"
+              ></app-forum-length-counter>
               <div class="flex items-center gap-2">
                 <button
                   type="button"

@@ -17,12 +17,15 @@ export interface UiTab {
   template: `
     <div
       role="tablist"
+      (keydown)="onKeydown($event)"
       class="flex gap-1 overflow-x-auto overflow-y-hidden border-t-8 border-b border-gray-6 px-4"
     >
       @for (tab of tabs(); track tab.id) {
         <button
           role="tab"
           type="button"
+          [id]="'tab-' + tab.id"
+          [attr.tabindex]="active() === tab.id ? 0 : -1"
           [attr.aria-selected]="active() === tab.id"
           class="-mb-px flex cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-4 py-4 text-sm transition-colors"
           [class.border-blue-9]="active() === tab.id"
@@ -49,6 +52,25 @@ export class UiTabs {
   tabs = input.required<UiTab[]>();
   active = input.required<string>();
   activeChange = output<string>();
+
+  /** Setas, Home e End movem a seleção (padrão WAI-ARIA de tabs). */
+  onKeydown(event: KeyboardEvent) {
+    const tabs = this.tabs();
+    const index = tabs.findIndex((tab) => tab.id === this.active());
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft')
+      next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    if (next < 0 || !tabs.length) return;
+    event.preventDefault();
+    this.activeChange.emit(tabs[next].id);
+    const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+      '[role="tab"]',
+    );
+    buttons[next]?.focus();
+  }
 }
 
 /**

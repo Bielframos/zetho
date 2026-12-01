@@ -1,12 +1,21 @@
-import { Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs/operators';
 import { InfiniteScrollDirective } from '../../../shared/ui/infinite-scroll';
 import { UiLoading } from '../../../shared/ui/loading';
 import { UiSkeleton } from '../../../shared/ui/skeleton';
 import { SeoService } from '../../system/seo/seo.service';
 import { NewsItemComponent } from '../news-item';
 import { NewsService } from '../news.service';
-import type { NewsSummary } from '../news.types';
+import { NEWS_TAG_QUERY_PARAM, type NewsSummary } from '../news.types';
 import { createSsrTaskRunner } from '../../../utils/ssr-task';
 
 @Component({
@@ -28,9 +37,21 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
             ><i class="ph ph-newspaper text-xl text-blue-11"></i
           ></span>
           <div>
-            <h1 class="text-2xl text-gray-12">Notícias</h1>
+            <h1 class="text-2xl text-gray-12">
+              @if (tag(); as current) {
+                Notícias com <span class="text-blue-11">#{{ current }}</span>
+              } @else {
+                Notícias
+              }
+            </h1>
             <div class="flex flex-wrap items-center gap-2 text-sm text-gray-11">
-              <span>O que importa no mundo dos jogos.</span>
+              @if (tag()) {
+                <a routerLink="/noticias" class="text-blue-11 hover:underline"
+                  >Ver todas as notícias</a
+                >
+              } @else {
+                <span>O que importa no mundo dos jogos.</span>
+              }
               <span class="text-gray-10">·</span>
               <a
                 routerLink="/politica-editorial"
@@ -44,6 +65,36 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
           </div>
         </div>
       </header>
+      @if (tagChips().length) {
+        <nav
+          class="border-b border-gray-6 px-4 py-3"
+          aria-label="Filtrar notícias por tag"
+        >
+          <ul class="flex gap-2 overflow-x-auto pb-1">
+            <li class="shrink-0">
+              <a
+                routerLink="/noticias"
+                class="inline-flex items-center rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                [class]="!tag() ? activeChip : idleChip"
+                [attr.aria-current]="!tag() ? 'page' : null"
+                >Todas</a
+              >
+            </li>
+            @for (chip of tagChips(); track chip) {
+              <li class="shrink-0">
+                <a
+                  routerLink="/noticias"
+                  [queryParams]="{ tag: chip }"
+                  class="inline-flex items-center rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  [class]="tag() === chip ? activeChip : idleChip"
+                  [attr.aria-current]="tag() === chip ? 'page' : null"
+                  >#{{ chip }}</a
+                >
+              </li>
+            }
+          </ul>
+        </nav>
+      }
       @if (loading()) {
         <div class="divide-y divide-gray-6">
           @for (item of [1, 2, 3, 4]; track item) {
@@ -87,6 +138,15 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
             </button>
           }
         </div>
+      } @else if (tag(); as current) {
+        <div class="p-8 text-center text-gray-11">
+          <p>Nenhuma notícia com #{{ current }}.</p>
+          <a
+            routerLink="/noticias"
+            class="mt-2 inline-block text-blue-11 hover:underline"
+            >Ver todas as notícias</a
+          >
+        </div>
       } @else {
         <div class="p-8 text-center text-gray-11">
           Nenhuma notícia publicada ainda.
@@ -98,7 +158,11 @@ import { createSsrTaskRunner } from '../../../utils/ssr-task';
 export class NewsListPage {
   private news = inject(NewsService);
   private seo = inject(SeoService);
+  private route = inject(ActivatedRoute);
   private runAsSsrTask = createSsrTaskRunner();
+  readonly activeChip = 'border-blue-9 bg-blue-3 text-blue-11';
+  readonly idleChip =
+    'border-gray-6 text-gray-11 hover:border-gray-7 hover:text-gray-12';
   items = signal<NewsSummary[]>([]);
   loading = signal(true);
   loadingMore = signal(false);
@@ -106,21 +170,44 @@ export class NewsListPage {
   loadMoreError = signal(false);
   page = signal(1);
   hasMore = signal(false);
+  popularTags = signal<string[]>([]);
+
+  /** Tag do filtro, vinda da URL (`/noticias?tag=…`), já no servidor. */
+  readonly tag = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params) => params.get(NEWS_TAG_QUERY_PARAM)?.trim() || null),
+    ),
+    { initialValue: null },
+  );
+
+  /** Tags em alta; a tag ativa aparece mesmo se não estiver entre elas. */
+  readonly tagChips = computed(() => {
+    const popular = this.popularTags();
+    const current = this.tag();
+    return current && !popular.includes(current)
+      ? [current, ...popular]
+      : popular;
+  });
+
+  /** Invalida respostas de um filtro anterior (inclusive A → B → A). */
+  private generation = 0;
+
   constructor() {
-    this.seo.apply({
-      title: 'Notícias — Zetho',
-      description: 'Notícias de games selecionadas pelo Zetho.',
-      canonical: '/noticias',
-      robots: 'index,follow',
-      ogType: 'website',
-      twitterCard: 'summary',
+    effect(() => {
+      const tag = this.tag();
+      untracked(() => {
+        this.applySeo(tag);
+        void this.resetAndLoad();
+      });
     });
-    void this.load();
+    void this.runAsSsrTask(() => this.loadPopularTags());
   }
   async resetAndLoad() {
+    this.generation++;
     this.items.set([]);
     this.page.set(1);
     this.hasMore.set(false);
+    this.loadingMore.set(false);
     this.loadMoreError.set(false);
     await this.load();
   }
@@ -129,34 +216,82 @@ export class NewsListPage {
   }
 
   private async loadInternal() {
+    const generation = this.generation;
+    const tag = this.tag() ?? undefined;
     this.loading.set(true);
     this.error.set(false);
     try {
-      const response = await this.news.list({ page: 1, pageSize: 20 });
+      const response = await this.news.list({ page: 1, pageSize: 20, tag });
+      if (generation !== this.generation) return;
       this.items.set(response.items);
       this.page.set(response.page);
       this.hasMore.set(response.hasMore);
     } catch {
+      if (generation !== this.generation) return;
       this.error.set(true);
     } finally {
-      this.loading.set(false);
+      if (generation === this.generation) this.loading.set(false);
     }
   }
   async loadMore() {
-    if (!this.hasMore() || this.loadingMore()) return;
+    if (!this.hasMore() || this.loadingMore() || this.loading()) return;
+    const generation = this.generation;
+    const tag = this.tag() ?? undefined;
     this.loadingMore.set(true);
     this.loadMoreError.set(false);
     try {
       const next = this.page() + 1;
-      const response = await this.news.list({ page: next, pageSize: 20 });
-      this.items.update((items) => [...items, ...response.items]);
+      const response = await this.news.list({
+        page: next,
+        pageSize: 20,
+        tag,
+      });
+      if (generation !== this.generation) return;
+      this.items.update((items) => {
+        const ids = new Set(items.map((item) => item.$id));
+        return [...items, ...response.items.filter((item) => !ids.has(item.$id))];
+      });
       this.page.set(next);
       this.hasMore.set(response.hasMore);
     } catch {
-      this.loadMoreError.set(true);
+      if (generation === this.generation) this.loadMoreError.set(true);
     } finally {
-      this.loadingMore.set(false);
+      if (generation === this.generation) this.loadingMore.set(false);
     }
+  }
+
+  private async loadPopularTags() {
+    try {
+      const response = await this.news.popularTags(12);
+      this.popularTags.set(response.items.map((item) => item.tag));
+    } catch {
+      // A faixa de tags é complementar: sem ela, a lista segue normal.
+      this.popularTags.set([]);
+    }
+  }
+
+  private applySeo(tag: string | null) {
+    if (!tag) {
+      this.seo.apply({
+        title: 'Notícias — Zetho',
+        description: 'Notícias de games selecionadas pelo Zetho.',
+        canonical: '/noticias',
+        robots: 'index,follow',
+        ogType: 'website',
+        twitterCard: 'summary',
+      });
+      return;
+    }
+    // Página de filtro: compartilhável e renderizada no servidor, mas fora do
+    // índice para não competir com as notícias e com a listagem principal.
+    this.seo.apply({
+      title: `Notícias com #${tag} — Zetho`,
+      description: `Notícias de games com a tag ${tag}, selecionadas pelo Zetho.`,
+      canonical: `/noticias?${NEWS_TAG_QUERY_PARAM}=${encodeURIComponent(tag)}`,
+      robots: 'noindex,follow',
+      ogType: 'website',
+      twitterCard: 'summary',
+    });
   }
 
   retryLoadMore() {

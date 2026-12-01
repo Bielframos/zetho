@@ -12,6 +12,7 @@ import { UiGameCard } from '../../../../../shared/ui/game-card/game-card';
 import { UiLoading } from '../../../../../shared/ui/loading';
 import { UiEmptyState } from '../../../../../shared/ui/empty-state';
 import { AppListCardMenu } from './list-card-menu';
+import { ListItemNote } from './list-item-note';
 import { ListController } from '../../../../lists/list.controller';
 import { RouterLink } from '@angular/router';
 
@@ -27,6 +28,7 @@ import { RouterLink } from '@angular/router';
     UiEmptyState,
     UiLoading,
     AppListCardMenu,
+    ListItemNote,
     CdkDragHandle,
     RouterLink,
   ],

@@ -1,5 +1,20 @@
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { UiShareModal } from '../../../share/share-modal';
+import type { ShareCardData } from '../../../share/share.types';
+import {
+  Compatibility,
+  ComparisonSummary,
+  compatibility,
+} from './compatibility';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UiEmptyState } from '../../../../shared/ui/empty-state';
@@ -19,7 +34,7 @@ import {
 
 @Component({
   selector: 'app-profile-comparison',
-  imports: [UiFounderBadge, RouterLink, UiEmptyState, UiLoading, UiSegmentedControl, UiZethoIcon],
+  imports: [UiFounderBadge, RouterLink, UiEmptyState, UiLoading, UiSegmentedControl, UiShareModal, UiZethoIcon],
   templateUrl: './comparison.html',
 })
 export class ProfileComparisonPage {
@@ -49,6 +64,42 @@ export class ProfileComparisonPage {
   ];
   private readonly ratingNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   formatRating(rating: number) { return this.ratingNumber.format(rating); }
+
+  /**
+   * Resumo da comparação, mantido entre trocas de visão/página do mesmo par
+   * (não pisca ao trocar de aba) e limpo ao trocar de jogador ou de sessão.
+   */
+  readonly summary = signal<Pick<
+    ComparisonPageResult,
+    'me' | 'other'
+  > & { summary: ComparisonSummary } | null>(null);
+  private summaryKey = '';
+  readonly compat = computed<Compatibility | null>(() => {
+    const data = this.summary();
+    return data ? compatibility(data.summary) : null;
+  });
+  readonly formatGap = (gap: number) => this.ratingNumber.format(gap);
+  private readonly shareModal = viewChild(UiShareModal);
+  openShare() {
+    this.shareModal()?.open();
+  }
+  readonly shareData = computed<ShareCardData | null>(() => {
+    const data = this.summary();
+    const compat = this.compat();
+    const me = this.auth.profile();
+    if (!data || compat?.status !== 'ready' || !me) return null;
+    return {
+      kind: 'compatibility',
+      author: { gamertag: me.gamertag, avatarUrl: me.avatarUrl ?? null },
+      other: {
+        gamertag: data.other.gamertag,
+        avatarUrl: data.other.avatarUrl ?? null,
+      },
+      score: compat.score,
+      commonGames: compat.commonGames,
+      commonRated: compat.commonRated,
+    };
+  });
 
   readonly tabs: { key: ComparisonView; label: string }[] = [
     { key: 'common', label: 'Jogos em comum' },
@@ -87,6 +138,11 @@ export class ProfileComparisonPage {
       const order = this.order();
       const offset = this.offset();
       this.generation++;
+      const summaryKey = `${profile?.$id ?? ''}:${gamertag}`;
+      if (summaryKey !== this.summaryKey) {
+        this.summaryKey = summaryKey;
+        this.summary.set(null);
+      }
       if (this.wishlistOwner !== (profile?.$id ?? '')) {
         this.wishlistOwner = profile?.$id ?? '';
         this.wishlisted.set(new Set());
@@ -123,7 +179,15 @@ export class ProfileComparisonPage {
     this.error.set('');
     try {
       const result = await this.api.load(gamertag, view, order, offset);
-      if (this.alive && generation === this.generation) this.result.set(result);
+      if (this.alive && generation === this.generation) {
+        this.result.set(result);
+        if (result.summary)
+          this.summary.set({
+            me: result.me,
+            other: result.other,
+            summary: result.summary,
+          });
+      }
     } catch {
       if (this.alive && generation === this.generation)
         this.error.set(

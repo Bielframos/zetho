@@ -2,8 +2,19 @@ import { AcquisitionAnalytics } from '../acquisition/acquisition-analytics.servi
 import { Injectable, inject } from '@angular/core';
 import { Analytics, logEvent } from '@angular/fire/analytics';
 import { ZEntryRow } from '../../types';
-import type { EntryGrouping } from './zEntries.types';
+import type {
+  EntryDetailsPatch,
+  EntryDetailsResult,
+  EntryGrouping,
+} from './zEntries.types';
 import { ZEntriesRepository } from './zEntries.repository';
+
+const LEGACY_DETAIL_KEYS = new Set([
+  'playedPlatformId',
+  'playedPlatform',
+  'completionType',
+  'playtimeMinutes',
+]);
 
 @Injectable({ providedIn: 'root' })
 export class ZEntryService {
@@ -68,6 +79,61 @@ export class ZEntryService {
     }
 
     return ZEntryLog;
+  }
+
+  /**
+   * Salva o diário de um jogo (datas, rejogadas, anotação, plataforma, horas e
+   * tipo de conclusão) sem tocar no status. Contra uma API que ainda não tem a
+   * rota, campos antigos seguem pelo caminho anterior; campos novos falham.
+   */
+  async saveDetails(
+    userFingerprint: string,
+    gameId: string,
+    current: ZEntryRow | null,
+    patch: EntryDetailsPatch,
+  ): Promise<EntryDetailsResult> {
+    let result: EntryDetailsResult;
+    try {
+      result = await this.repository.saveDetails(gameId, patch);
+    } catch (error) {
+      const status = (error as { status?: number })?.status;
+      const legacyOnly = Object.keys(patch).every((key) =>
+        LEGACY_DETAIL_KEYS.has(key),
+      );
+      if ((status !== 404 && status !== 405) || !legacyOnly) throw error;
+      const row = await this.repository.createLog(
+        userFingerprint,
+        gameId,
+        current,
+        patch,
+      );
+      result = {
+        entry: { ...current, ...row, gameId, ownerFingerprint: userFingerprint },
+        note: null,
+      };
+    }
+    try {
+      if (this.analytics)
+        logEvent(this.analytics, 'user_game_entry_interaction', {
+          action: 'details',
+          game_id: gameId,
+        });
+    } catch (e) {
+      console.warn('analytics log failed', e);
+    }
+    return result;
+  }
+
+  getDiary(
+    userFingerprint: string,
+    opts?: { pageSize?: number; offset?: number },
+  ) {
+    return this.repository.findDiary(userFingerprint, opts);
+  }
+
+  /** Anotações pessoais da própria pessoa; nunca chame para perfis alheios. */
+  async getOwnNotes(gameIds: string[]): Promise<Record<string, string>> {
+    return this.repository.getNotes(gameIds);
   }
 
   async getZEntryCount() {

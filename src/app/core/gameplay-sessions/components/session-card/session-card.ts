@@ -53,17 +53,29 @@ import { GameplaySession } from '../../gameplay-sessions.types';
                 {{ session().title }}
               </button>
             </div>
-            @if (isHost()) {
-              <span
-                class="shrink-0 rounded-full bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
-                >Sua Jogatina</span
-              >
-            } @else if (statusLabel()) {
-              <span
-                class="shrink-0 rounded-full bg-gray-3 px-2 py-0.5 text-xs text-gray-11"
-                >{{ statusLabel() }}</span
-              >
-            }
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              @if (sessionStatusLabel(); as label) {
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs"
+                  [class.bg-blue-3]="session().status === 'active'"
+                  [class.text-blue-11]="session().status === 'active'"
+                  [class.bg-gray-3]="session().status !== 'active'"
+                  [class.text-gray-11]="session().status !== 'active'"
+                  >{{ label }}</span
+                >
+              }
+              @if (isHost()) {
+                <span
+                  class="rounded-full bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
+                  >Sua Jogatina</span
+                >
+              } @else if (statusLabel()) {
+                <span
+                  class="rounded-full bg-gray-3 px-2 py-0.5 text-xs text-gray-11"
+                  >{{ statusLabel() }}</span
+                >
+              }
+            </div>
           </header>
 
           @if (session().host; as host) {
@@ -120,7 +132,7 @@ import { GameplaySession } from '../../gameplay-sessions.types';
         >
           Ver detalhes
         </button>
-        @if (!isHost()) {
+        @if (!isHost() && session().status === 'scheduled') {
           @switch (session().myParticipantStatus) {
             @case ('pending') {
               <span class="self-center text-xs text-gray-11"
@@ -224,6 +236,14 @@ export class SessionCardComponent {
   readonly isFull = computed(
     () => this.session().confirmedCount >= this.session().maxPlayers,
   );
+  readonly sessionStatusLabel = computed(() => {
+    const labels: Record<string, string> = {
+      active: 'Em andamento',
+      completed: 'Concluída',
+      cancelled: 'Cancelada',
+    };
+    return labels[this.session().status] ?? '';
+  });
   readonly statusLabel = computed(() => {
     const labels: Record<string, string> = {
       pending: 'Pendente',

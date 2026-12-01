@@ -253,6 +253,28 @@ export class ListController {
      Itens
      ======================= */
 
+  /**
+   * Salva a nota pessoal de um item. Lança o erro para quem chamou manter o
+   * texto digitado e avisar; em caso de sucesso, atualiza só a nota do item.
+   */
+  async updateItemNote(item: ZereiListItemRowExpanded, note: string | null) {
+    const generation = this.generation;
+    const list = this.list();
+    if (!list) return;
+    const saved = await this.listService.updateItemNote(
+      list.$id,
+      item.$id,
+      note,
+    );
+    if (generation !== this.generation) return;
+    const nextNote = saved?.note !== undefined ? saved.note : note;
+    this.items.update((state) =>
+      state.map((current) =>
+        current.$id === item.$id ? { ...current, note: nextNote } : current,
+      ),
+    );
+  }
+
   async removeItem(item: ZereiListItemRowExpanded) {
     const generation = this.generation;
     try {

@@ -2,6 +2,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EmailConfirmationNotice } from '../../components/email-confirmation-notice';
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
 import { ProfileSharing } from './profile-sharing';
+import { BlockedProfiles } from './blocked-profiles';
+import { NotificationPreferencesSection } from '../../../system/notifications/preferences/notification-preferences';
 import { CommonModule } from '@angular/common';
 import { OnInit } from '@angular/core';
 import {
@@ -24,6 +26,8 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UiInput } from '../../../../shared/ui/input/input';
 import { UiLoading } from '../../../../shared/ui/loading';
+import { UiSectionHeader } from '../../../../shared/ui/section-header';
+import { UiTab, UiTabs } from '../../../../shared/ui/tabs';
 import { UiModal } from '../../../../shared/ui/modal/modal';
 import { AppProfileInviteCard } from '../../../profile/pages/profile/modules/profile-invite-card';
 import {
@@ -40,6 +44,23 @@ import { getThemeMediaUrl } from '../../../themes/theme-media';
 
 import { toSignal } from '@angular/core/rxjs-interop';
 
+export type AccountTab =
+  | 'perfil'
+  | 'aparencia'
+  | 'conta'
+  | 'notificacoes'
+  | 'privacidade'
+  | 'convites';
+
+const ACCOUNT_TABS: UiTab[] = [
+  { id: 'perfil', label: 'Perfil' },
+  { id: 'aparencia', label: 'Aparência' },
+  { id: 'conta', label: 'Conta' },
+  { id: 'notificacoes', label: 'Notificações' },
+  { id: 'privacidade', label: 'Privacidade' },
+  { id: 'convites', label: 'Convites' },
+];
+
 @Component({
   selector: 'app-account',
   standalone: true,
@@ -48,16 +69,42 @@ import { toSignal } from '@angular/core/rxjs-interop';
     CommonModule,
     UiFounderBadge,
     ProfileSharing,
+    BlockedProfiles,
+    NotificationPreferencesSection,
     UiInput,
     ReactiveFormsModule,
     UiModal,
     AppProfileInviteCard,
     UiLoading,
     RouterLink,
+    UiTabs,
+    UiSectionHeader,
   ],
   templateUrl: './account.html',
 })
 export class AccountPage {
+  private readonly route = inject(ActivatedRoute);
+
+  readonly tabs = ACCOUNT_TABS;
+
+  /** Aba ativa; vem de `?aba=` e cai em Perfil quando falta ou é inválida. */
+  readonly activeTab = signal<AccountTab>('perfil');
+
+  /** Troca de aba atualizando a URL (cada troca vira uma entrada do histórico). */
+  selectTab(id: string) {
+    const tab = this.toTab(id);
+    this.activeTab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { aba: tab === 'perfil' ? null : tab },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  private toTab(id: string | null): AccountTab {
+    return (this.tabs.find((tab) => tab.id === id)?.id as AccountTab) ?? 'perfil';
+  }
+
   /** Angular `Router` usado para navegação quando não autenticado */
   private readonly router: Router = inject(Router);
 
@@ -119,14 +166,14 @@ export class AccountPage {
   dialogState = computed(() => {
     if (this.dialogType() === 'email')
       return {
-        title: 'Verificação de identidade',
-        actionLabel: 'Alterar e-mail',
+        title: 'Confirme sua senha',
+        actionLabel: 'Salvar e-mail',
         destructive: false,
         action: (event: any) => this.changeEmail(event),
       };
     else
       return {
-        title: 'Realmente deseja excluir sua conta?',
+        title: 'Excluir sua conta?',
         actionLabel: 'Excluir minha conta',
         destructive: true,
         action: (event: any) => this.deleteProfile(event),
@@ -220,8 +267,9 @@ export class AccountPage {
     ],
   });
 
+  // O contador parte da bio já salva, não de vazio.
   private bioValue = toSignal(this.bio.valueChanges, {
-    initialValue: '',
+    initialValue: this.bio.value,
   });
 
   readonly bioCharsCount = computed(() => {
@@ -301,7 +349,7 @@ export class AccountPage {
       });
     } catch (e) {
       console.error(e);
-      alert('Ocorreu um erro ao atualizar o seu perfil social.');
+      alert('Não foi possível salvar as redes.');
     }
   }
 
@@ -314,7 +362,7 @@ export class AccountPage {
       event.close();
     } catch (e) {
       console.error(e);
-      alert('Ocorreu um erro ao atualizar o seu e-mail.');
+      alert('Não foi possível salvar o e-mail.');
     }
   }
 
@@ -327,21 +375,33 @@ export class AccountPage {
       event.close();
     } catch (e) {
       console.error(e);
-      alert('Ocorreu um erro ao excluir sua conta.');
+      alert('Não foi possível excluir a conta.');
     }
   }
 
   private readonly emailSection = viewChild<ElementRef<HTMLElement>>('emailSection');
 
   constructor() {
-    const route = inject(ActivatedRoute);
+    const route = this.route;
     const destroyRef = inject(DestroyRef);
+    // A URL é a fonte da aba: link direto e botão voltar do navegador.
+    route.queryParamMap
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe((params) => this.activeTab.set(this.toTab(params.get('aba'))));
+    // Atalhos antigos por fragmento abrem a aba certa.
+    route.fragment.pipe(takeUntilDestroyed(destroyRef)).subscribe((fragment) => {
+      if (fragment === 'account-email') this.activeTab.set('conta');
+      else if (fragment === 'notificacoes') this.activeTab.set('notificacoes');
+    });
     afterNextRender(() => {
       route.fragment.pipe(takeUntilDestroyed(destroyRef)).subscribe(fragment => {
         if (fragment !== 'account-email') return;
-        const section = this.emailSection()?.nativeElement;
-        section?.scrollIntoView({ block: 'center' });
-        section?.querySelector('input')?.focus({ preventScroll: true });
+        // A aba Conta pode acabar de abrir: espera o painel renderizar.
+        setTimeout(() => {
+          const section = this.emailSection()?.nativeElement;
+          section?.scrollIntoView({ block: 'center' });
+          section?.querySelector('input')?.focus({ preventScroll: true });
+        });
       });
     });
     // Redireciona para a landing se o usuário não estiver autenticado

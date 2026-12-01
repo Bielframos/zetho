@@ -9,7 +9,21 @@ import {
   GameplaySession,
   ParticipantAction,
   SessionFilter,
+  SessionListType,
+  SessionTimeframe,
+  UpdateSessionDto,
 } from './gameplay-sessions.types';
+
+/** Recorte da API para cada aba de `/sessions`. */
+const LIST_TYPE_BY_FILTER: Record<SessionFilter, SessionListType> = {
+  all: 'all',
+  public: 'public',
+  private: 'private',
+  my_sessions: 'hosted',
+  joined: 'joined',
+  invites: 'invites',
+};
+const PAGE_SIZE = 20;
 
 @Injectable({ providedIn: 'root' })
 export class GameplaySessionsService {
@@ -25,80 +39,90 @@ export class GameplaySessionsService {
   creating = signal(false);
   private activeActions = signal(new Set<string>());
   filter = signal<SessionFilter>('all');
+  /** Próximas (agendadas e em andamento) ou passadas (concluídas e canceladas). */
+  timeframe = signal<SessionTimeframe>('upcoming');
+  hasMore = signal(false);
+  loadingMore = signal(false);
+  private loadedPages = 0;
+  /** Invalida respostas de uma aba/recorte anterior (inclusive A → B → A). */
+  private listGeneration = 0;
   searchQuery = signal('');
   selectedSession = signal<GameplaySession | null>(null);
   publicSession = signal<GameplaySession | null>(null);
 
   readonly currentProfile = computed(() => this.authStore.profile());
   readonly currentProfileId = computed(() => this.currentProfile()?.$id ?? '');
+  /** A API já filtra por aba e recorte; aqui resta a busca no que foi carregado. */
   readonly filteredSessions = computed(() => {
-    const activeFilter = this.filter();
     const query = this.searchQuery().toLowerCase().trim();
-    return this.sessions().filter((session) => {
-      if (
-        activeFilter === 'my_sessions' &&
-        session.hostProfileId !== this.currentProfileId() &&
-        session.myParticipantStatus !== 'confirmed'
-      )
-        return false;
-      if (activeFilter === 'public' && session.privacy !== 'public')
-        return false;
-      if (activeFilter === 'private' && session.privacy !== 'closed')
-        return false;
-      if (
-        activeFilter === 'joined' &&
-        session.myParticipantStatus !== 'confirmed'
-      )
-        return false;
-      if (
-        activeFilter === 'invites' &&
-        session.myParticipantStatus !== 'invited'
-      )
-        return false;
-      return (
+    return this.sessions().filter(
+      (session) =>
         !query ||
         session.title.toLowerCase().includes(query) ||
-        session.gameName.toLowerCase().includes(query)
-      );
-    });
+        session.gameName.toLowerCase().includes(query),
+    );
   });
 
   isActionLoading(key: string): boolean {
     return this.activeActions().has(key);
   }
 
+  /** Recarrega a primeira página da aba e do recorte atuais. */
   async loadSessions(): Promise<void> {
+    const generation = ++this.listGeneration;
     this.loading.set(true);
+    this.loadingMore.set(false);
     try {
-      const filter = this.filter();
-      let data: GameplaySession[];
-      if (filter === 'all') {
-        const [publicRows, myRows] = await Promise.all([
-          this.repository.getSessions('public'),
-          this.repository.getSessions('my_sessions'),
-        ]);
-        data = [
-          ...new Map(
-            [...publicRows, ...myRows].map((s) => [s.$id, s]),
-          ).values(),
-        ];
-      } else if (filter === 'invites') {
-        data = await this.repository.getSessions('invites');
-      } else if (['my_sessions', 'private', 'joined'].includes(filter)) {
-        data = await this.repository.getSessions('my_sessions');
-      } else {
-        data = await this.repository.getSessions('public');
-      }
-      data.sort(
-        (a, b) =>
-          new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),
-      );
-      this.sessions.set(data);
+      const page = await this.repository.getSessionsPage({
+        type: LIST_TYPE_BY_FILTER[this.filter()],
+        when: this.effectiveTimeframe(),
+        page: 1,
+        limit: PAGE_SIZE,
+      });
+      if (generation !== this.listGeneration) return;
+      this.loadedPages = 1;
+      this.sessions.set(page.rows);
+      this.hasMore.set(page.hasMore);
     } catch (error) {
+      if (generation !== this.listGeneration) return;
+      this.sessions.set([]);
+      this.hasMore.set(false);
       this.showError(error, 'Erro ao carregar as Jogatinas.');
     } finally {
-      this.loading.set(false);
+      if (generation === this.listGeneration) this.loading.set(false);
     }
+  }
+
+  /** Acrescenta a próxima página sem duplicar Jogatinas já carregadas. */
+  async loadMore(): Promise<void> {
+    if (this.loading() || this.loadingMore() || !this.hasMore()) return;
+    const generation = this.listGeneration;
+    this.loadingMore.set(true);
+    try {
+      const page = await this.repository.getSessionsPage({
+        type: LIST_TYPE_BY_FILTER[this.filter()],
+        when: this.effectiveTimeframe(),
+        page: this.loadedPages + 1,
+        limit: PAGE_SIZE,
+      });
+      if (generation !== this.listGeneration) return;
+      this.loadedPages += 1;
+      this.sessions.update((rows) => {
+        const known = new Set(rows.map((row) => row.$id));
+        return [...rows, ...page.rows.filter((row) => !known.has(row.$id))];
+      });
+      this.hasMore.set(page.hasMore);
+    } catch (error) {
+      if (generation !== this.listGeneration) return;
+      this.showError(error, 'Erro ao carregar mais Jogatinas.');
+    } finally {
+      if (generation === this.listGeneration) this.loadingMore.set(false);
+    }
+  }
+
+  /** Convites só fazem sentido para Jogatinas que ainda vão acontecer. */
+  effectiveTimeframe(): SessionTimeframe {
+    return this.filter() === 'invites' ? 'upcoming' : this.timeframe();
   }
 
   async loadSessionDetail(sessionId: string): Promise<GameplaySession | null> {
@@ -142,11 +166,21 @@ export class GameplaySessionsService {
   async createSession(dto: CreateSessionDto): Promise<GameplaySession | null> {
     this.creating.set(true);
     try {
-      const created = await this.repository.createSession(dto);
-      this.updateSessionInState(created, true);
+      const { session: created, created: result } =
+        await this.repository.createSession(dto);
+      // Nova Jogatina é sempre futura: só entra na lista de próximas.
+      this.updateSessionInState(
+        created,
+        this.effectiveTimeframe() === 'upcoming',
+      );
+      const invited = result.invitedCount ?? 0;
       this.toastStore.show({
-        message: 'Jogatina criada com sucesso!',
-        type: 'success',
+        message: result.invitationsFailed
+          ? 'Jogatina criada, mas alguns convites não foram enviados. Tente de novo pelos detalhes.'
+          : invited > 0
+            ? `Jogatina criada e ${invited === 1 ? '1 convite enviado' : `${invited} convites enviados`}!`
+            : 'Jogatina criada com sucesso!',
+        type: result.invitationsFailed ? 'error' : 'success',
       });
       this.inAppStore.addNotification({
         title: 'Jogatina criada',
@@ -160,6 +194,33 @@ export class GameplaySessionsService {
       return null;
     } finally {
       this.creating.set(false);
+    }
+  }
+
+  /** Envia só os campos alterados; o anfitrião é validado pela API. */
+  async updateSession(
+    sessionId: string,
+    dto: UpdateSessionDto,
+  ): Promise<boolean> {
+    const key = `update:${sessionId}`;
+    if (this.isActionLoading(key)) return false;
+    this.setActionLoading(key, true);
+    try {
+      const updated = await this.repository.updateSession(sessionId, dto);
+      this.updateSessionInState(updated);
+      void this.loadSessions();
+      this.toastStore.show({
+        message: dto.scheduledAt
+          ? 'Jogatina atualizada. Os participantes foram avisados do novo horário.'
+          : 'Jogatina atualizada.',
+        type: 'success',
+      });
+      return true;
+    } catch (error) {
+      this.showError(error, 'Não foi possível salvar as alterações.');
+      return false;
+    } finally {
+      this.setActionLoading(key, false);
     }
   }
 
