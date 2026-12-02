@@ -26,10 +26,12 @@ import { UiLoading } from '../loading';
     <dialog
       #modal
       class="m-0 bg-gray-1 text-gray-12 open:flex open:flex-col h-dvh w-screen max-h-none max-w-none rounded-none border-0 p-0 lg:mx-auto lg:h-auto lg:max-h-[70%] lg:w-[90%] lg:max-w-lg lg:self-center lg:rounded-lg lg:border lg:border-gray-6"
+      [attr.aria-label]="title()"
       (close)="isOpen.set(false)"
     >
       <header
-        class="flex w-full shrink-0 items-start justify-between gap-4 border-b border-gray-6 px-6 py-4 text-start"
+        class="flex w-full shrink-0 items-start justify-between gap-4 border-gray-6 px-6 py-4 text-start"
+        [class.border-b]="divided()"
       >
         <div class="min-w-0">
           <h5 class="text-2xl">{{ title() }}</h5>
@@ -59,7 +61,8 @@ import { UiLoading } from '../loading';
 
       @if (showFooter()) {
         <footer
-          class="mt-auto flex w-full shrink-0 justify-end gap-2 border-t border-gray-6 px-6 py-4 lg:mt-0"
+          class="mt-auto flex w-full shrink-0 justify-end gap-2 border-gray-6 px-6 py-4 lg:mt-0"
+          [class.border-t]="divided()"
         >
           <button (click)="closeModal()" class="ui-secondary-btn">
             Cancelar
@@ -68,6 +71,7 @@ import { UiLoading } from '../loading';
           <button
             [class.ui-primary-btn]="!destructive()"
             [class.ui-destructive-btn]="destructive()"
+            [disabled]="submitDisabled()"
             (click)="handleSubmit()"
           >
             @if (loading()) {
@@ -100,6 +104,8 @@ export class UiModal {
   description = input('');
   showCloseButton = input(false);
   showFooter = input(true);
+  divided = input(true);
+  submitDisabled = input(false);
   submit = output<{ close: () => void }>();
   loading = input(false);
   loadingIndicator = input<'default' | 'spinner'>('default');

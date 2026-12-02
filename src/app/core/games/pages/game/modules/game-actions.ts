@@ -1,11 +1,10 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { UiModal } from '../../../../../shared/ui/modal/modal';
-import { ModalTriggerDirective } from '../../../../../shared/ui/modal/modal-trigger.directive';
+import { UiLoading } from '../../../../../shared/ui/loading';
 import { AuthStore } from '../../../../auth/auth.store';
 import { GameController } from '../../../game.controller';
-import { ListsController } from '../../../../lists/lists.controller';
+import { listCoverPreviews, ListsController } from '../../../../lists/lists.controller';
 import { GameRow } from '../../../game.types';
-import { ZereiListRow } from '../../../../lists/lists.type';
 
 @Component({
   selector: 'ui-game-actions',
@@ -92,67 +91,84 @@ import { ZereiListRow } from '../../../../lists/lists.type';
     }
 
     <!-- Modal para registro do jogo em uma lista -->
+    <button
+      type="button"
+      class="ui-ghost-btn"
+      data-size="icon"
+      aria-label="Adicionar a uma lista"
+      [disabled]="!profile || savingList()"
+      (click)="openListPicker()"
+    >
+      <i class="ph ph-list-plus" aria-hidden="true"></i>
+    </button>
     <ui-modal
+      [(isOpen)]="listPickerOpen"
       title="Selecione uma lista"
       actionLabel="Salvar na lista"
+      [divided]="false"
+      [loading]="savingList()"
+      [submitDisabled]="!selectedList() || savingList()"
       (submit)="handleAddToList($event)"
     >
-      <button modalTrigger class="ui-ghost-btn" data-size="icon">
-        <i class="ph ph-list-plus"></i>
-      </button>
-
-      <div
-        class="my-4 flex flex-col overflow-y-auto divide-y divide-gray-6 border-y border-gray-6"
-      >
-        @for (list of listController.lists(); track $index) {
-          <label
-            [htmlFor]="list.$id"
-            class="flex flex-1 cursor-pointer gap-2 p-4 text-gray-11 transition-colors has-checked:bg-blue-4 hover:bg-gray-3 hover:text-gray-12"
-          >
-            @if (selectedList()?.$id === list.$id) {
-              <i class="ph-fill ph-radio-button text-link"></i>
-            } @else {
-              <i class="ph ph-circle text-gray-6"></i>
+      @if (listOptions().length) {
+        <fieldset [disabled]="savingList()" class="min-w-0">
+          <legend class="sr-only">Minhas listas</legend>
+          <div class="divide-y divide-gray-6">
+            @for (option of listOptions(); track option.list.$id) {
+              <label
+                class="flex min-w-0 cursor-pointer items-center gap-3 px-2 py-3 text-gray-12 transition-colors hover:bg-gray-3 has-checked:bg-blue-4"
+              >
+                <input
+                  type="radio"
+                  name="game-list"
+                  class="size-4 shrink-0 cursor-pointer accent-blue-9 focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  [checked]="selectedListId() === option.list.$id"
+                  (change)="selectedListId.set(option.list.$id); listError.set('')"
+                />
+                <span class="min-w-0 flex-1 wrap-anywhere">{{ option.list.title }}</span>
+                <span class="flex w-16 shrink-0 justify-end -space-x-4" aria-hidden="true">
+                  @for (cover of option.covers; track $index) {
+                    <img [src]="cover.url" alt="" loading="lazy" class="h-11 w-8 rounded-sm object-cover shadow-sm" />
+                  } @empty {
+                    <span class="flex h-11 w-8 items-center justify-center rounded-sm bg-gray-3 text-gray-10">
+                      <i class="ph ph-list-dashes"></i>
+                    </span>
+                  }
+                </span>
+              </label>
             }
-            {{ list.title }}
-            <input
-              [id]="list.$id"
-              type="radio"
-              name="list"
-              [value]="list.$id"
-              class="hidden"
-              (click)="selectList(list)"
-            />
-          </label>
-        } @empty {
-          <span class="p-4">Você ainda não tem nenhuma lista.</span>
-        }
-
-        @if (listController.hasMore() && profile; as currentProfile) {
-          <footer class="w-full flex justify-center">
+          </div>
+        </fieldset>
+        @if (listController.hasMore()) {
+          <div class="flex justify-center pt-3">
             <button
-              class="ui-primary-btn"
-              (click)="
-                listController.loadLists({
-                  ownerFingerprint: currentProfile.fingerprint,
-                  loadMore: true,
-                })
-              "
+              type="button"
+              class="ui-secondary-btn"
+              [disabled]="listController.loading() || savingList()"
+              (click)="loadLists(true)"
             >
-              Carregar mais
+              {{ listController.loading() ? 'Carregando…' : 'Carregar mais' }}
             </button>
-          </footer>
+          </div>
         }
-      </div>
-
-      <div class="h-1"></div>
+      } @else if (listController.loading()) {
+        <ui-loading variant="subtle" fallback="Carregando suas listas…" />
+      } @else if (listController.error()) {
+        <p class="py-4 text-sm text-gray-11" role="alert">Não foi possível carregar suas listas.</p>
+        <button type="button" class="ui-secondary-btn" (click)="loadLists()">Tentar novamente</button>
+      } @else {
+        <p class="py-4 text-gray-11">Você ainda não tem nenhuma lista.</p>
+      }
+      @if (listError(); as error) {
+        <p class="pt-3 text-sm text-danger" role="alert">{{ error }}</p>
+      }
     </ui-modal>
     </div>
   `,
   host: {
     class: 'contents',
   },
-  imports: [UiModal, ModalTriggerDirective],
+  imports: [UiModal, UiLoading],
 })
 export class UiGameActions {
   authStore = inject(AuthStore);
@@ -163,30 +179,49 @@ export class UiGameActions {
   isLiking = signal(false);
   isHyping = signal(false);
 
-  constructor() {
-    const profile = this.profile;
-    if (!profile) return;
-
-    void this.listController.loadLists({
-      ownerFingerprint: profile.fingerprint,
-    });
-  }
-
   get profile() {
     return this.authStore.profile();
   }
 
-  selectedList = signal<ZereiListRow | undefined>(undefined);
-  selectList(list: ZereiListRow) {
-    this.selectedList.set(list);
+  readonly listPickerOpen = signal(false);
+  readonly savingList = signal(false);
+  readonly listError = signal('');
+  readonly selectedListId = signal<string | null>(null);
+  readonly listOptions = computed(() =>
+    this.listController.lists()
+      .filter((list) => list.ownerFingerprint === this.profile?.fingerprint)
+      .map((list) => ({ list, covers: listCoverPreviews(list) })),
+  );
+  readonly selectedList = computed(() =>
+    this.listOptions().find(({ list }) => list.$id === this.selectedListId())?.list,
+  );
+
+  openListPicker() {
+    this.selectedListId.set(null);
+    this.listError.set('');
+    this.listPickerOpen.set(true);
+    this.loadLists();
   }
 
-  handleAddToList({ close }: { close: () => void }) {
-    this.listController.addItem({
-      list: this.selectedList(),
-      game: this.game(),
-    });
-    close();
+  loadLists(loadMore = false) {
+    const ownerFingerprint = this.profile?.fingerprint;
+    if (ownerFingerprint) void this.listController.loadLists({ ownerFingerprint, loadMore });
+  }
+
+  async handleAddToList({ close }: { close: () => void }) {
+    const list = this.selectedList();
+    const game = this.game();
+    if (!list || !game || this.savingList()) return;
+
+    this.savingList.set(true);
+    this.listError.set('');
+    try {
+      const result = await this.listController.addItem({ list, game });
+      if (result) close();
+      else this.listError.set('Não foi possível salvar o jogo na lista. Tente novamente.');
+    } finally {
+      this.savingList.set(false);
+    }
   }
 
   async handleLike() {

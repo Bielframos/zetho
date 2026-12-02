@@ -52,6 +52,7 @@ const EMPTY: Values = {
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MIN_DAY = '1950-01-01';
+const MAX_PLAYTIME_MINUTES = 2147483647;
 const LOGGABLE = new Set(['completed', 'playing', 'dropped', 'backlog']);
 const COMPLETIONS = [
   'Campanha Principal',
@@ -208,6 +209,7 @@ let nextId = 0;
                   <input
                     [id]="id + '-start'"
                     type="date"
+                    class="text-sm"
                     [min]="minDay"
                     [max]="today"
                     [class]="inputClass"
@@ -232,6 +234,7 @@ let nextId = 0;
                     <input
                       [id]="id + '-finish'"
                       type="date"
+                      class="text-sm"
                       [min]="minDay"
                       [max]="today"
                       [class]="inputClass"
@@ -257,7 +260,8 @@ let nextId = 0;
                 <span class="text-xs text-gray-10">opcional</span>
               </h3>
               <div class="grid gap-4 sm:grid-cols-2">
-                <div class="grid content-start gap-2">
+                <div class="grid content-start gap-2" [class]="status() === 'playing' ? 'sm:col-span-2' : ''">
+                  @let preview = hoursPreview();
                   <label class="text-sm text-gray-11" [for]="id + '-hours'">Horas jogadas</label>
                   <input
                     [id]="id + '-hours'"
@@ -267,23 +271,34 @@ let nextId = 0;
                     placeholder="Ex.: 12h30 ou 12,5"
                     [class]="inputClass"
                     [attr.aria-invalid]="invalid() === 'hours' || null"
-                    [attr.aria-describedby]="invalid() === 'hours' ? id + '-error' : id + '-hours-hint'"
+                    [attr.aria-describedby]="invalid() === 'hours' ? id + '-error' : preview ? id + '-hours-hint' : null"
                     [value]="values().hours"
                     (input)="set('hours', $any($event.target).value)"
                   />
                   @if (invalid() === 'hours') {
                     <p [id]="id + '-error'" role="alert" class="text-sm text-danger">{{ inlineError() }}</p>
-                  } @else if (hoursPreview(); as preview) {
+                  } @else if (preview) {
                     <p [id]="id + '-hours-hint'" class="text-xs text-gray-10">{{ preview }}</p>
-                  } @else if (status() !== 'completed') {
-                    <p [id]="id + '-hours-hint'" class="text-xs text-gray-10">
-                      Entra na média da comunidade quando o jogo é zerado.
-                    </p>
+                  }
+                  @if (status() === 'playing') {
+                    <div role="group" aria-label="Adicionar tempo de jogo" class="flex flex-wrap gap-2">
+                      @for (increment of playtimeIncrements; track increment.minutes) {
+                        <button
+                          type="button"
+                          class="ui-action-btn min-h-10 px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-50"
+                          [disabled]="statusPending() || !canAddPlaytime(increment.minutes)"
+                          (click)="addPlaytime(increment.minutes)"
+                        >
+                          {{ increment.label }}
+                        </button>
+                      }
+                    </div>
                   }
                 </div>
                 @if (status() === 'completed') {
                   <ui-select
                     label="Como zerou"
+                    [compact]="true"
                     [options]="completionOptions"
                     [disabled]="!canLog() || saving()"
                     [value]="values().completion"
@@ -301,6 +316,7 @@ let nextId = 0;
               </h3>
               <ui-select
                 label="Plataforma"
+                [compact]="true"
                 [hideLabel]="true"
                 [options]="platformOptions()"
                 [searchable]="true"
@@ -512,8 +528,14 @@ export class UiEntryLogForm {
   readonly minDay = MIN_DAY;
   readonly maxReplays = ENTRY_MAX_REPLAYS;
   readonly noteMax = ENTRY_NOTE_MAX_LENGTH;
+  readonly playtimeIncrements = [
+    { minutes: 30, label: '+30min' },
+    { minutes: 60, label: '+1h' },
+    { minutes: 120, label: '+2h' },
+    { minutes: 300, label: '+5h' },
+  ];
   readonly inputClass =
-    'min-h-12 w-full rounded-lg border border-line-strong bg-gray-2 px-3 py-2 text-gray-12 placeholder:text-gray-10 focus:outline-none focus:ring-2 focus:ring-focus-ring aria-[invalid=true]:border-danger disabled:opacity-50';
+    'min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-gray-2 px-3 py-1.5 text-gray-12 placeholder:text-gray-10 focus:outline-none focus:ring-2 focus:ring-focus-ring aria-[invalid=true]:border-danger disabled:opacity-50';
 
   readonly values = signal<Values>({ ...EMPTY });
   readonly baseline = signal<Values>({ ...EMPTY });
@@ -577,10 +599,11 @@ export class UiEntryLogForm {
   readonly footerError = computed(() =>
     this.inlineError() ? '' : this.error(),
   );
+  private readonly playtimeMinutes = computed(() => parseHours(this.values().hours));
   /** Confirma como a entrada de horas foi entendida (ex.: "12,5" → "12h30"). */
   readonly hoursPreview = computed(() => {
     const raw = this.values().hours.trim();
-    const minutes = parseHours(raw);
+    const minutes = this.playtimeMinutes();
     if (!minutes || Number.isNaN(minutes) || /^\d+$/.test(raw)) return '';
     const whole = Math.floor(minutes / 60);
     const rest = minutes % 60;
@@ -660,6 +683,16 @@ export class UiEntryLogForm {
     this.touched.add('rating');
     this.values.update((values) => ({ ...values, rating }));
     this.success.set(false);
+  }
+
+  canAddPlaytime(minutes: number) {
+    const total = (this.playtimeMinutes() ?? 0) + minutes;
+    return Number.isSafeInteger(total) && total <= MAX_PLAYTIME_MINUTES;
+  }
+
+  addPlaytime(minutes: number) {
+    const total = (this.playtimeMinutes() ?? 0) + minutes;
+    this.set('hours', formatHours(total));
   }
 
   stepReplays(delta: number) {
@@ -765,10 +798,10 @@ export class UiEntryLogForm {
         this.fail('replays', `Informe de 0 a ${this.maxReplays} rejogadas.`),
         null
       );
-    const minutes = parseHours(values.hours);
+    const minutes = this.playtimeMinutes();
     if (
       minutes != null &&
-      (!Number.isSafeInteger(minutes) || minutes < 0 || minutes > 2147483647)
+      (!Number.isSafeInteger(minutes) || minutes < 0 || minutes > MAX_PLAYTIME_MINUTES)
     )
       return (
         this.fail('hours', 'Use um formato como 12h30, 12,5 ou 45min.'),
