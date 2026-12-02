@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ShortNumberPipe } from '../../utils/pipes';
-import { ParsedZereiListRow } from '../../core/lists/lists.controller';
+import { listCoverPreviews, ParsedZereiListRow } from '../../core/lists/lists.controller';
 
 @Component({
   selector: 'ui-list-card',
@@ -75,17 +75,5 @@ export class UiListCard {
   showStatus = input(false);
   list = input.required<ParsedZereiListRow>();
 
-  covers = computed(() => {
-    const list = this.list();
-    if (list.coverImageUrls && list.coverImageUrls.length > 0) {
-      return list.coverImageUrls.slice(0, 3).map((url) => ({
-        url,
-        alt: `${list.title} cover`,
-      }));
-    }
-    return (list.parsedLatestAdditions ?? []).slice(0, 3).map((item) => ({
-      url: item.gameCoverUrl,
-      alt: `${item.gameName} cover`,
-    }));
-  });
+  covers = computed(() => listCoverPreviews(this.list()));
 }

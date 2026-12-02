@@ -67,7 +67,6 @@ const STATUS_VIEW: Record<string, { label: string; icon: string }> = {
             class="min-w-0 flex-1 rounded focus:outline-none"
             tabindex="-1"
           >
-            <p class="text-xs text-gray-10">Seu registro</p>
             <h2
               id="entry-log-sheet-title"
               class="truncate text-xl leading-tight text-gray-12"

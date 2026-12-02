@@ -1,7 +1,8 @@
 import { ListController } from './list.controller';
 import { ListService } from './list.service';
 import { ProfileStore } from '../userProfiles/profile.store';
-import { ZereiListRow } from './lists.type';
+import { ZereiListItemRow, ZereiListRow } from './lists.type';
+import { GameRow } from '../games/game.types';
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((yes) => {
@@ -96,4 +97,50 @@ describe('List pagination recovery', () => {
       expect(controller.error()).toBeUndefined();
     });
   }
+});
+
+describe('Adding a game on the list page', () => {
+  const list = { $id: 'list', slug: 'list' } as ZereiListRow;
+  const game = { $id: 'game', name: 'Hollow Knight' } as GameRow;
+  const newItem = { $id: 'item', list: 'list', game: 'game' } as ZereiListItemRow;
+
+  function setup(total: number) {
+    const existing = { $id: 'existing' };
+    const service = {
+      getLists: jasmine.createSpy().and.resolveTo({ rows: [list] }),
+      getItems: jasmine.createSpy().and.resolveTo({ rows: [existing], total }),
+    };
+    const controller = new ListController(
+      { current: () => ({ fingerprint: 'owner' }) } as unknown as ProfileStore,
+      service as unknown as ListService,
+    );
+    return { controller, service, existing };
+  }
+
+  it('appends the saved game and updates the count when all items are loaded', async () => {
+    const { controller, existing } = setup(1);
+    await controller.load({ slug: 'list' });
+
+    controller.recordAddedItem({ ...list, itemCount: 2 }, newItem, game);
+
+    expect(controller.items().map((item) => item.$id)).toEqual([existing.$id, newItem.$id]);
+    expect(controller.items()[1].game).toBe(game);
+    expect(controller.list()?.itemCount).toBe(2);
+    expect(controller.totalItems()).toBe(2);
+    expect(controller.hasMore()).toBeFalse();
+  });
+
+  it('preserves the next page offset when there are earlier items to load', async () => {
+    const { controller, service, existing } = setup(2);
+    await controller.load({ slug: 'list' });
+
+    controller.recordAddedItem({ ...list, itemCount: 3 }, newItem, game);
+
+    expect(controller.items().map((item) => item.$id)).toEqual([existing.$id]);
+    expect(controller.totalItems()).toBe(3);
+    service.getItems.and.resolveTo({ rows: [{ $id: 'earlier' }, { ...newItem, game }], total: 3 });
+    await controller.load({ loadMore: true });
+    expect(service.getItems.calls.mostRecent().args[0]).toEqual({ listId: 'list', offset: 1 });
+    expect(controller.items().map((item) => item.$id)).toEqual(['existing', 'earlier', 'item']);
+  });
 });

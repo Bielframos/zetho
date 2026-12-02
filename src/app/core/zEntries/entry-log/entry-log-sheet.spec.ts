@@ -62,6 +62,7 @@ describe('UiEntryLogSheet', () => {
     expect(dialog.querySelector('#entry-log-sheet-title')?.textContent).toContain(
       'Hollow Knight',
     );
+    expect(dialog.querySelector('header')?.textContent).not.toContain('Seu registro');
     expect(dialog.textContent).toContain('Zerado');
     const later = Array.from(dialog.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Agora não'),

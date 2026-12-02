@@ -4,6 +4,14 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-02
+
+### Novidades
+
+- Atalhos para somar tempo aos jogos em andamento.
+- Adicione jogos direto de uma lista e veja as capas no seletor de listas.
+- Registro mais compacto e ajustes no feed e na comparação de perfis.
+
 ## [1.40.0] - 2026-12-01
 
 ### Novidades

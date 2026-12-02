@@ -85,6 +85,12 @@ describe('UiEntryLogForm', () => {
 
   const submit = () =>
     fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+  const hoursInput = () =>
+    fixture.nativeElement.querySelector('input[id$="-hours"]') as HTMLInputElement;
+  const playtimeButtons = () =>
+    Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('[aria-label="Adicionar tempo de jogo"] button'),
+    );
 
   it('starts from the saved entry, private note and rating, with nothing to save', async () => {
     await setup();
@@ -98,6 +104,50 @@ describe('UiEntryLogForm', () => {
     );
     expect(form.hasChanges()).toBeFalse();
     expect(submit().disabled).toBeTrue();
+    expect(playtimeButtons()).toEqual([]);
+  });
+
+  it('adds all four shortcuts to the current playtime and only saves on submit', async () => {
+    const playing = { ...entry, status: 'playing', finishedAt: null } as ZEntryRow;
+    await setup(playing);
+
+    const buttons = playtimeButtons();
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      '+30min', '+1h', '+2h', '+5h',
+    ]);
+    for (const button of buttons) button.click();
+    fixture.detectChanges();
+
+    expect(hoursInput().value).toBe('21');
+    expect(saveDetails).not.toHaveBeenCalled();
+    submit().click();
+    await fixture.whenStable();
+    expect(saveDetails).toHaveBeenCalledOnceWith('f1', 'g1', playing, {
+      playtimeMinutes: 1260,
+    });
+  });
+
+  it('adds playtime from zero or a manual edit in the inline form', async () => {
+    await setup({ ...entry, status: 'playing', playtimeMinutes: null } as ZEntryRow);
+    fixture.componentRef.setInput('variant', 'inline');
+    fixture.detectChanges();
+
+    playtimeButtons()[0].click();
+    fixture.detectChanges();
+    expect(hoursInput().value).toBe('0h30');
+
+    const input = hoursInput();
+    input.value = 'muito';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(playtimeButtons().every((button) => button.disabled)).toBeTrue();
+
+    input.value = '1,25';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    playtimeButtons()[0].click();
+    fixture.detectChanges();
+    expect(input.value).toBe('1h45');
   });
 
   it('saves only what changed, in one step, without touching the status', async () => {

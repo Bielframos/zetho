@@ -152,7 +152,7 @@ describe('Comparison page', () => {
     expect(closeBtn.getAttribute('aria-label')).toBe('Fechar comparação e voltar ao perfil de Peer');
     expect(closeBtn.querySelector('i.ph-x')).toBeTruthy();
   });
-  it('renders rows with clean left alignment and singular counter for 1 game', async () => {
+  it('centers the game in its row and renders the singular counter for 1 game', async () => {
     const fixture = TestBed.createComponent(ProfileComparisonPage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -163,14 +163,12 @@ describe('Comparison page', () => {
 
     const gameLink = fixture.nativeElement.querySelector('article a[href="/jogo/game"]');
     expect(gameLink).toBeTruthy();
-    expect(gameLink.classList.contains('justify-start')).toBeTrue();
+    expect(gameLink.classList.contains('justify-center')).toBeTrue();
     expect(gameLink.classList.contains('gap-3.5')).toBeTrue();
-    expect(gameLink.classList.contains('justify-center')).toBeFalse();
 
     const title = gameLink.querySelector('h2');
     expect(title).toBeTruthy();
-    expect(title.classList.contains('text-left')).toBeTrue();
-    expect(title.classList.contains('text-center')).toBeFalse();
+    expect(title.classList.contains('text-center')).toBeTrue();
   });
   it('renders plural counter for multiple games and cover image with shadow and rounded corners', async () => {
     const gameWithCover: ComparisonRow = {

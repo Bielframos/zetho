@@ -160,7 +160,7 @@
     <article>
       <a
         [routerLink]="['/jogo', row.game.slug]"
-        class="flex min-w-0 items-center justify-start gap-3.5 border-b border-gray-6 p-4 hover:bg-gray-3/50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+        class="flex min-w-0 items-center justify-center gap-3.5 border-b border-gray-6 p-4 hover:bg-gray-3/50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
       >
         @if (row.game.coverUrl) {
         <img
@@ -170,7 +170,7 @@
           loading="lazy"
         />
         }
-        <h2 class="min-w-0 wrap-anywhere text-left font-medium text-gray-12">{{ row.game.name }}</h2>
+        <h2 class="min-w-0 wrap-anywhere text-center font-medium text-gray-12">{{ row.game.name }}</h2>
       </a>
       <dl class="grid grid-cols-2 divide-x divide-gray-6 text-center text-sm">
         @for (player of [{ identity: data.me, entry: row.me, mine: true }, { identity: data.other, entry: row.other, mine: false }]; track player.identity.id) {
