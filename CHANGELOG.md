@@ -4,6 +4,12 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.41.1] - 2026-12-09
+
+### Correções
+
+- Refinado o filtro de reviews da comunidade.
+
 ## [1.41.0] - 2026-12-02
 
 ### Novidades
