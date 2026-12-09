@@ -40,6 +40,14 @@ export const ADMIN_ROUTES_CHILDREN: Routes = [
         title: 'Admin | Sorteios',
       },
       { path: 'temas', component: AdminThemesPage, title: 'Admin | Temas' },
+      {
+        path: 'moderacao',
+        loadComponent: () =>
+          import('./pages/admin-moderation/admin-moderation').then(
+            (m) => m.AdminModerationPage,
+          ),
+        title: 'Admin | Moderação',
+      },
     ],
   },
 ];

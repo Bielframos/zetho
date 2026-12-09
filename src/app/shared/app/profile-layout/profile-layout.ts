@@ -1,7 +1,9 @@
 import { UiFounderBadge } from '../../ui/founder-badge';
 import { UiProfileFavorites } from '../../ui/profile-favorites';
 import { UiProfileSocials } from '../../ui/profile-socials';
+import { UiProfileShowcase } from '../../../core/achievements/components/profile-showcase';
 import { FollowControl } from '../../ui/follow-control';
+import { ProfileSafetyMenu } from '../safety/profile-safety-menu';
 import { ProfileThemeContrast } from '../../ui/profile-theme-contrast';
 import { CommonModule } from '@angular/common';
 import { NgComponentOutlet } from '@angular/common';
@@ -17,7 +19,7 @@ import { getThemeMediaUrl } from '../../../core/themes/theme-media';
 @Component({
   selector: 'app-profile-layout',
   standalone: true,
-  imports: [UiFounderBadge, FollowControl, ProfileThemeContrast, UiProfileFavorites, UiProfileSocials, RouterLink, RouterOutlet, NgComponentOutlet],
+  imports: [UiFounderBadge, FollowControl, ProfileSafetyMenu, ProfileThemeContrast, UiProfileFavorites, UiProfileSocials, UiProfileShowcase, RouterLink, RouterOutlet, NgComponentOutlet],
   templateUrl: './profile-layout.html',
 })
 export class AppProfileLayout {
@@ -45,6 +47,26 @@ export class AppProfileLayout {
       key: 'conexoes',
       label: 'Conexões',
       icon: 'ph-users-three',
+    },
+    {
+      key: 'reviews',
+      label: 'Reviews',
+      icon: 'ph-star',
+    },
+    {
+      key: 'conquistas',
+      label: 'Conquistas',
+      icon: 'ph-medal',
+    },
+    {
+      key: 'diario',
+      label: 'Diário',
+      icon: 'ph-notebook',
+    },
+    {
+      key: 'estatisticas',
+      label: 'Estatísticas',
+      icon: 'ph-chart-bar',
     },
   ]);
 

@@ -18,6 +18,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { UiDraggableList } from './modules/draggable-list';
 import { AppListMenu } from './modules/list-menu';
+import { ListAddGame } from './modules/list-add-game';
 import { AuthStore } from '../../../auth/auth.store';
 import { ProfileStore } from '../../../userProfiles/profile.store';
 import { ListController } from '../../../lists/list.controller';
@@ -28,6 +29,7 @@ import {
   ListSocialState,
 } from '../../../dashboard/dashboard.service';
 import { UiShareModal } from '../../../share/share-modal';
+import { ReportAction } from '../../../../shared/app/safety/report-action';
 import { ShareCardData } from '../../../share/share.types';
 
 @Component({
@@ -42,7 +44,9 @@ import { ShareCardData } from '../../../share/share.types';
     UiLoading,
     ReactiveFormsModule,
     AppListMenu,
+    ListAddGame,
     UiShareModal,
+    ReportAction,
   ],
 })
 export class ListPage implements OnDestroy {
@@ -91,6 +95,14 @@ export class ListPage implements OnDestroy {
       ? this.canReview() && this.controller.list()?.status === 'draft'
       : this.authStore.profile()?.$id === this.profileStore.current()?.$id,
   );
+
+  readonly addableList = computed(() => {
+    const list = this.controller.list();
+    const owner = this.authStore.profile()?.fingerprint;
+    return owner && list?.ownerFingerprint === owner && !this.isSystem() && !this.adminEditor
+      ? list
+      : null;
+  });
 
   shareData = computed<ShareCardData | null>(() => {
     const list = this.controller.list();

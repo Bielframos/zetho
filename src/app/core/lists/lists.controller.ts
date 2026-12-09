@@ -15,6 +15,17 @@ export type ParsedZereiListRow = ZereiListRow & {
   }[];
 };
 
+export function listCoverPreviews(list: ParsedZereiListRow) {
+  const custom = list.coverImageUrls?.filter(Boolean) ?? [];
+  if (custom.length) {
+    return custom.slice(0, 3).map((url) => ({ url, alt: `${list.title} cover` }));
+  }
+  return (list.parsedLatestAdditions ?? [])
+    .filter((item) => item.gameCoverUrl)
+    .slice(0, 3)
+    .map((item) => ({ url: item.gameCoverUrl, alt: `${item.gameName} cover` }));
+}
+
 const PAGE_SIZE = 12;
 
 /**
@@ -28,7 +39,6 @@ export class ListsController {
   /** Paginação */
   total = signal(0);
   currentPage = signal(0);
-  offset = computed(() => (this.currentPage() - 1) * PAGE_SIZE);
   pageCount = computed(() => Math.ceil(this.total() / PAGE_SIZE));
   hasMore = signal(false);
 
@@ -74,19 +84,15 @@ export class ListsController {
     loadMore?: boolean;
     onlyPublicOnes?: boolean;
   }) {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.error.set(undefined);
     try {
-      if (this.loading()) return;
-      this.loading.set(true);
-
-      if (!loadMore) {
-        this.currentPage.set(1);
-      } else {
-        this.currentPage.update((p) => p + 1);
-      }
+      const page = loadMore ? this.currentPage() + 1 : 1;
 
       const lists = await this.listService.getLists({
         userFingerprint: ownerFingerprint,
-        offset: this.offset(),
+        offset: (page - 1) * PAGE_SIZE,
         onlyPublicOnes,
       });
 
@@ -99,6 +105,7 @@ export class ListsController {
       }
 
       const loaded = this.lists().length;
+      this.currentPage.set(page);
       this.hasMore.set(loaded < lists.total);
       this.total.set(lists.total);
     } catch (e) {
@@ -125,7 +132,9 @@ export class ListsController {
       const newList = await this.listService.createList(input);
       if (newList.ownerType === 'system') return newList;
       this.lists.update((state) => [this.parseList(newList), ...state]);
-      void this.zCoinsService.applyInput('create_list').catch(() => undefined);
+      void this.zCoinsService
+        .applyInput('create_list', newList.$id)
+        .catch(() => undefined);
       return newList;
     } catch (e) {
       const error = e as AppwriteException;
@@ -159,7 +168,7 @@ export class ListsController {
         code: 400,
         type: 'bad_request',
       });
-      return;
+      return undefined;
     }
 
     try {
@@ -172,8 +181,9 @@ export class ListsController {
       );
 
       void this.zCoinsService
-        .applyInput('add_game_to_list')
+        .applyInput('add_game_to_list', response.newItem?.$id)
         .catch(() => undefined);
+      return response;
     } catch (e) {
       const error = e as AppwriteException;
       console.error(e);
@@ -183,6 +193,7 @@ export class ListsController {
         code: error.code,
         type: error.type,
       });
+      return undefined;
     }
   }
 
@@ -193,9 +204,14 @@ export class ListsController {
   private parseList(list: ZereiListRow): ParsedZereiListRow {
     return {
       ...list,
-      parsedLatestAdditions: list.latestAdditions?.map((item) =>
-        JSON.parse(item),
-      ),
+      parsedLatestAdditions: list.latestAdditions?.flatMap((item) => {
+        try {
+          const addition = JSON.parse(item);
+          return addition ? [addition] : [];
+        } catch {
+          return [];
+        }
+      }),
     };
   }
 

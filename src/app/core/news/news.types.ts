@@ -44,3 +44,11 @@ export interface NewsListResponse {
   total: number;
   hasMore: boolean;
 }
+
+export interface NewsPopularTagsResponse {
+  items: Array<{ tag: string; count: number }>;
+  limit: number;
+}
+
+/** Tag como aparece na URL de filtro: `/noticias?tag=…`. */
+export const NEWS_TAG_QUERY_PARAM = 'tag';

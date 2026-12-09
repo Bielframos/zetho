@@ -30,6 +30,18 @@ import { isQuickEntryAvailable } from '../../../../shared/ui/game-card/game-quic
 import { appwrite } from '../../../../shared/infra/appwrite/appwrite.client';
 import { themeCampaignId } from '../../../themes/theme-campaign-route';
 
+type ShelfStatus = 'completed' | 'playing' | 'wishlist';
+type CoverAction = 'add' | 'change' | 'remove' | 'blocked';
+
+const SHELF_STATUSES: readonly string[] = ['completed', 'playing', 'wishlist'];
+const STATUS_LABELS: Record<string, string> = {
+  completed: 'Zerei',
+  playing: 'Jogando',
+  wishlist: 'Quero jogar',
+  backlog: 'Na biblioteca',
+  dropped: 'Abandonei',
+};
+
 @Component({
   selector: 'app-onboarding',
   standalone: true,
@@ -54,7 +66,7 @@ export class OnboardingPage implements OnInit, OnDestroy {
   private searchVersion = 0;
   private suggestionsVersion = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
-  private retryAction?: () => Promise<void>;
+  private retryAction?: () => Promise<unknown>;
 
   step = signal(1);
   query = signal('');
@@ -64,8 +76,13 @@ export class OnboardingPage implements OnInit, OnDestroy {
   marked = signal<Map<string, GameWithEntry>>(new Map());
   markedList = computed(() => Array.from(this.marked().values()));
   markedCount = computed(() => this.marked().size);
-  availableResults = computed(() =>
-    this.results().filter((g) => !this.marked().has(g.$id)),
+  /** Status aplicado a cada toque numa capa do primeiro passo. */
+  activeStatus = signal<ShelfStatus>('completed');
+  /** Anúncio para leitores de tela sobre o último toque. */
+  announcement = signal('');
+  readonly shelfGoal = 5;
+  goalProgress = computed(() =>
+    Math.min(100, Math.round((this.markedCount() / this.shelfGoal) * 100)),
   );
   rateableGames = computed(() =>
     this.markedList().filter((g) =>
@@ -81,11 +98,12 @@ export class OnboardingPage implements OnInit, OnDestroy {
   suggestions = signal<SuggestedConnection[]>([]);
   loadingSuggestions = signal(false);
   suggestionsError = signal(false);
-  readonly statusOptions = [
-    { value: 'playing', label: 'Jogando' },
-    { value: 'wishlist', label: 'Quero jogar' },
-    { value: 'completed', label: 'Já zerei' },
-  ];
+  readonly statusOptions: { value: ShelfStatus; label: string; icon: string }[] =
+    [
+      { value: 'completed', label: 'Zerei', icon: 'ph-trophy' },
+      { value: 'playing', label: 'Jogando', icon: 'ph-game-controller' },
+      { value: 'wishlist', label: 'Quero jogar', icon: 'ph-shopping-bag' },
+    ];
   canPlay = isQuickEntryAvailable;
 
   async ngOnInit() {
@@ -113,7 +131,7 @@ export class OnboardingPage implements OnInit, OnDestroy {
     }));
     safeLocalStorage.setItem(
       this.storageKey,
-      JSON.stringify({ step: this.step(), games }),
+      JSON.stringify({ step: this.step(), games, status: this.activeStatus() }),
     );
   }
 
@@ -159,6 +177,8 @@ export class OnboardingPage implements OnInit, OnDestroy {
         Object.fromEntries(restored.map((r) => [r.game.$id, r.rating])),
       );
       this.step.set(draft.step);
+      if (SHELF_STATUSES.includes(draft.status))
+        this.activeStatus.set(draft.status);
       if (draft.step === 3) void this.loadSuggestions();
     } catch {
       this.restoreError.set(true);
@@ -189,7 +209,7 @@ export class OnboardingPage implements OnInit, OnDestroy {
     this.searching.set(true);
     try {
       const res = await this.gameService.searchGame(q, {
-        pageSize: 8,
+        pageSize: 12,
         fingerprint: this.owner,
       });
       // A busca devolve só o ano de lançamento; sem a data completa, jogos que
@@ -235,29 +255,89 @@ export class OnboardingPage implements OnInit, OnDestroy {
     );
   }
 
-  async onStatusChange(game: GameWithEntry, event: Event) {
-    const select = event.target as HTMLSelectElement;
-    await this.saveStatus(game, select.value as ZEntryRow['status']);
-    select.value = this.statusFor(game);
+  statusLabel(status: string | null | undefined) {
+    return status ? (STATUS_LABELS[status] ?? '') : '';
   }
 
-  async saveStatus(game: GameWithEntry, status: ZEntryRow['status']) {
+  selectStatus(status: ShelfStatus) {
+    if (!SHELF_STATUSES.includes(status)) return;
+    this.activeStatus.set(status);
+    this.persist();
+  }
+
+  /** O que um toque na capa faz com o status ativo: marcar, trocar ou desmarcar. */
+  coverAction(game: GameWithEntry): CoverAction {
+    const current = this.statusFor(game);
+    const active = this.activeStatus();
+    if (current === active) return 'remove';
+    // Jogo não lançado só entra como "Quero jogar".
+    if (active !== 'wishlist' && !this.canPlay(game)) return 'blocked';
+    return current ? 'change' : 'add';
+  }
+
+  coverHint(game: GameWithEntry) {
+    if (this.pending().has(game.$id)) return 'Salvando…';
+    const active = this.statusLabel(this.activeStatus());
+    const current = this.statusLabel(this.statusFor(game));
+    switch (this.coverAction(game)) {
+      case 'blocked':
+        return current
+          ? `Na estante como ${current}. Ainda não lançado: só pode ficar em Quero jogar.`
+          : 'Ainda não lançado. Escolha Quero jogar para salvar.';
+      case 'remove':
+        return `Na estante como ${current}. Ative para remover.`;
+      case 'change':
+        return `Na estante como ${current}. Ative para mudar para ${active}.`;
+      default:
+        return `Ative para marcar como ${active}.`;
+    }
+  }
+
+  /** Um toque por jogo: marca com o status ativo, troca para ele ou desmarca. */
+  async toggleGame(game: GameWithEntry) {
+    if (this.pending().has(game.$id)) return;
+    const action = this.coverAction(game);
+    if (action === 'blocked') {
+      this.announcement.set(
+        `${game.name} ainda não foi lançado. Escolha Quero jogar para salvar.`,
+      );
+      return;
+    }
+    const status = action === 'remove' ? null : this.activeStatus();
+    if (await this.saveStatus(game, status))
+      this.announcement.set(
+        status
+          ? `${game.name} salvo como ${this.statusLabel(status)}.`
+          : `${game.name} removido da estante.`,
+      );
+  }
+
+  async removeGame(game: GameWithEntry) {
+    if (await this.saveStatus(game, null))
+      this.announcement.set(`${game.name} removido da estante.`);
+  }
+
+  /** Resolve `true` só quando o status foi confirmado pelo servidor. */
+  async saveStatus(
+    game: GameWithEntry,
+    status: ZEntryRow['status'],
+  ): Promise<boolean> {
     if (
       !this.owner ||
       this.pending().has(game.$id) ||
       this.restoring() ||
       this.restoreError()
     )
-      return;
+      return false;
     if (
       status &&
       !['playing', 'backlog', 'completed', 'dropped', 'wishlist'].includes(
         status,
       )
     )
-      return;
+      return false;
     if ((status === 'playing' || status === 'completed') && !this.canPlay(game))
-      return;
+      return false;
     this.setPending(game.$id, true);
     this.actionError.set('');
     try {
@@ -300,11 +380,13 @@ export class OnboardingPage implements OnInit, OnDestroy {
           this.retryAction = () => this.saveStatus(updated, status);
         }
       }
+      return true;
     } catch {
       this.actionError.set(
         `Não foi possível atualizar ${game.name}. Tente novamente para confirmar a alteração.`,
       );
       this.retryAction = () => this.saveStatus(game, status);
+      return false;
     } finally {
       this.setPending(game.$id, false);
     }

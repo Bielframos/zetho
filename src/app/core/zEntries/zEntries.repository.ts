@@ -1,6 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { SocialApi } from '../../shared/infra/social-api';
-import { EntryGrouping, ProfileEntriesPage, ZEntryRow } from './zEntries.types';
+import {
+  DiaryPage,
+  EntryDetailsPatch,
+  EntryDetailsResult,
+  EntryGrouping,
+  ProfileEntriesPage,
+  ZEntryRow,
+} from './zEntries.types';
 import { appwrite, Query } from '../../shared/infra/appwrite/appwrite.client';
 
 const Z_ENTRIES_READ_TABLE_ID = 'z_entries_read';
@@ -26,6 +33,27 @@ export class ZEntriesRepository {
     const data = { gameId, ...opts };
 
     return this.api.request<ZEntryRow>('social/entries', 'POST', data);
+  }
+
+  /** Diário de um jogo já registrado; nunca altera o status. */
+  saveDetails(gameId: string, patch: EntryDetailsPatch) {
+    return this.api.request<EntryDetailsResult>(
+      `social/entries/${encodeURIComponent(gameId)}`,
+      'PATCH',
+      patch,
+    );
+  }
+
+  /** Anotações pessoais da pessoa autenticada (só as dela). */
+  async getNotes(gameIds: string[]): Promise<Record<string, string>> {
+    const ids = [...new Set(gameIds)].slice(0, 100);
+    if (!ids.length) return {};
+    const params = new URLSearchParams({ gameIds: ids.join(',') });
+    const response = await this.api.request<{ notes: Record<string, string> }>(
+      `social/entries/notes?${params}`,
+      'GET',
+    );
+    return response?.notes ?? {};
   }
 
   async findUnique(userFingerprint: string, gameId: string) {
@@ -59,6 +87,20 @@ export class ZEntriesRepository {
     });
     return this.api.requestPublic<ProfileEntriesPage>(
       `profile/${encodeURIComponent(userFingerprint)}/entries?${params}`,
+    );
+  }
+
+  /** Diário público de um perfil (zerados e iniciados, mais recentes primeiro). */
+  findDiary(
+    userFingerprint: string,
+    opts: { pageSize?: number; offset?: number } = {},
+  ) {
+    const params = new URLSearchParams({
+      limit: String(opts.pageSize ?? 30),
+      offset: String(opts.offset ?? 0),
+    });
+    return this.api.requestPublic<DiaryPage>(
+      `profile/${encodeURIComponent(userFingerprint)}/diary?${params}`,
     );
   }
 

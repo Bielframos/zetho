@@ -1,12 +1,46 @@
-<div class="border-b border-gray-6 bg-canvas">
+<div class="flex items-stretch justify-between border-b border-gray-6 bg-canvas">
+  <nav class="flex items-stretch" aria-label="Status da biblioteca">
+    @for (item of statusItems(); track item.key) {
+    <a
+      [routerLink]="['/player', profileStore.current()?.gamertag]"
+      [queryParams]="{ t: item.key }"
+      queryParamsHandling="merge"
+      [attr.aria-label]="item.label + ' · ' + item.count"
+      [attr.title]="item.label + ' · ' + item.count"
+      [attr.aria-current]="controller.status() === item.key ? 'true' : null"
+      class="flex h-11 min-w-11 items-center justify-center gap-1.5 px-3 text-sm tabular-nums text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
+      [class.bg-blue-3]="controller.status() === item.key"
+      [class.text-gray-12]="controller.status() === item.key"
+      [class.shadow-[inset_0_-2px_0_var(--color-blue-9)]]="controller.status() === item.key"
+    >
+      <ui-status-icon [status]="item.key" [size]="20" />
+      @if (controller.status() === item.key) {
+      <span>{{ item.count }}</span>
+      }
+    </a>
+    }
+  </nav>
+  <div class="flex items-stretch">
     <ui-select
       label="Agrupar por"
       [hideLabel]="true"
-      [bar]="true"
+      iconOnly="ph-rows"
       [options]="groupingOptions"
       [value]="controller.grouping()"
       (valueChange)="changeGrouping($event)"
     ></ui-select>
+    @if (libraryShareData()) {
+    <button
+      type="button"
+      class="flex size-11 cursor-pointer items-center justify-center text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
+      title="Compartilhar biblioteca"
+      aria-label="Compartilhar biblioteca"
+      (click)="openLibraryShare()"
+    >
+      <i class="ph ph-share-network text-[18px]" aria-hidden="true"></i>
+    </button>
+    }
+  </div>
 </div>
 @if (controller.initialLoading()) {
 <div aria-busy="true" aria-label="Carregando jogos">
@@ -144,4 +178,7 @@ controller.groups(); track group.key; let firstGroup = $first) {
     Buscar um jogo
   </a>
 </div>
+}
+@if (libraryShareData(); as share) {
+<ui-share-modal #libraryShare [data]="share"></ui-share-modal>
 }

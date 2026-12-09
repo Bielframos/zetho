@@ -61,7 +61,7 @@ describe('UiDraggableList', () => {
     fixture = TestBed.createComponent(UiDraggableList);
   });
 
-  it('renders owner empty state with action link to /buscar when itsMe is true and list is empty', () => {
+  it('renders empty copy for an owner adding the first game from the list', () => {
     fixture.componentRef.setInput('itsMe', true);
     fixture.detectChanges();
 
@@ -69,11 +69,8 @@ describe('UiDraggableList', () => {
     expect(h2).not.toBeNull();
     expect(h2.textContent).toContain('Essa lista está vazia');
     expect(fixture.nativeElement.textContent).toContain(
-      'Busque jogos para adicionar e começar a organizar esta lista.',
+      'Adicione o primeiro jogo para começar a organizar esta lista.',
     );
-    const actionLink = fixture.nativeElement.querySelector('a[href="/buscar"]');
-    expect(actionLink).not.toBeNull();
-    expect(actionLink.textContent).toContain('Buscar jogos');
     expect(fixture.nativeElement.querySelectorAll('h1').length).toBe(0);
   });
 

@@ -68,7 +68,8 @@
       <h3 class="mb-1 text-lg">Jogo ainda não lançado</h3>
       <span class="font-light text-gray-11">
         Para jogos futuros, você pode curtir, hypar e adicionar na wishlist. Os
-        status de progresso serão liberados após o lançamento.
+        status de progresso serão liberados após o lançamento, e quem deu hype
+        ou adicionou aos desejos recebe um aviso no dia em que ele sair.
       </span>
     </div>
     } @else {
@@ -142,6 +143,14 @@
         [class.hidden]="activeTab() !== 'news'"
         [gameId]="controller.game()!.$id"
       ></ui-game-news>
+      } @if (visitedTabs().has('sessions') && controller.game()) {
+      <app-game-sessions
+        class="block animate-fade-in-slide"
+        [class.hidden]="activeTab() !== 'sessions'"
+        [gameId]="controller.game()!.$id"
+        [gameName]="controller.game()!.name"
+        [gameCoverUrl]="controller.game()!.coverUrl"
+      ></app-game-sessions>
       } @if (controller.medias().length > 0 && visitedTabs().has('midias')) {
       <ui-game-medias
         class="block animate-fade-in-slide"

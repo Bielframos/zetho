@@ -4,6 +4,14 @@ import { DomSanitizer } from '@angular/platform-browser';
 
 const PREVIEW_LENGTH = 400;
 
+export function getReviewText(document: Document, sanitizer: DomSanitizer, content: string) {
+  const element = document.createElement('div');
+  const html = sanitizer.sanitize(SecurityContext.HTML, content) ?? '';
+  // Preserve word boundaries between rich-text paragraphs and line breaks.
+  element.innerHTML = html.replace(/<br\b[^>]*>|<\/(?:p|div|li|h[1-6]|blockquote|pre)>/gi, '$& ');
+  return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 @Component({
   selector: 'ui-feed-review-content',
   standalone: true,
@@ -38,13 +46,9 @@ export class FeedReviewContent {
   readonly content = input.required<string>();
   readonly expanded = signal(false);
 
-  private readonly characters = computed(() => {
-    const element = this.document.createElement('div');
-    const html = this.sanitizer.sanitize(SecurityContext.HTML, this.content()) ?? '';
-    // Preserve word boundaries between rich-text paragraphs and line breaks.
-    element.innerHTML = html.replace(/<br\b[^>]*>|<\/(?:p|div|li|h[1-6]|blockquote|pre)>/gi, '$& ');
-    return Array.from((element.textContent ?? '').replace(/\s+/g, ' ').trim());
-  });
+  private readonly characters = computed(() =>
+    Array.from(getReviewText(this.document, this.sanitizer, this.content())),
+  );
   readonly isLong = computed(() => this.characters().length > PREVIEW_LENGTH);
   readonly preview = computed(() => this.characters().slice(0, PREVIEW_LENGTH).join('').trimEnd());
 }

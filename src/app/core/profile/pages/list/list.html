@@ -31,7 +31,7 @@
         }
       </div>
     </div>
-    <div class="flex shrink-0 flex-col flex-nowrap items-center gap-2 sm:flex-row">
+    <div class="flex shrink-0 flex-col flex-nowrap items-center sm:flex-row">
       @if (visible()) {<button
         type="button"
         class="ui-ghost-btn size-11 shrink-0"
@@ -41,6 +41,10 @@
       >
         <i class="ph ph-share-network"></i>
       </button>
+      } @if (addableList(); as list) {
+      @for (current of [list]; track current.$id) {
+      <app-list-add-game class="flex shrink-0" [list]="current" />
+      }
       } @if (!itsMe() && visible()) {
       <button
         type="button"
@@ -67,6 +71,15 @@
           [class]="socialState()?.savedByMe ? 'ph-fill ph-bookmark-simple' : 'ph ph-bookmark-simple'"
         ></i>
       </button>
+      @if (!isSystem() && controller.list(); as list) {
+      <app-report-action
+        targetType="list"
+        variant="ghost"
+        buttonClass="size-11 shrink-0"
+        [targetId]="list.$id"
+        [subject]="'a lista “' + list.title + '”'"
+      />
+      }
       } @else if (itsMe() && !adminEditor) {
       <app-list-menu class="flex shrink-0"></app-list-menu>
       }

@@ -45,6 +45,8 @@ export interface GameplaySession {
   confirmedCount: number;
   status: SessionStatus;
   tags?: string[];
+  /** Só vem para o anfitrião e confirmados; nunca na página pública. */
+  voiceUrl?: string | null;
   host?: {
     $id: string;
     gamertag: string;
@@ -73,6 +75,23 @@ export interface CreateSessionDto {
   maxPlayers: number;
   invitedProfileIds?: string[];
   tags?: string[];
+  voiceUrl?: string;
+}
+
+/** Campos que o anfitrião pode alterar; `null` remove descrição ou link. */
+export interface UpdateSessionDto {
+  title?: string;
+  description?: string | null;
+  scheduledAt?: string;
+  maxPlayers?: number;
+  tags?: string[];
+  voiceUrl?: string | null;
+}
+
+export interface CreatedSessionResult {
+  $id: string;
+  invitedCount?: number;
+  invitationsFailed?: boolean;
 }
 
 export type SessionFilter =
@@ -82,3 +101,22 @@ export type SessionFilter =
   | 'public'
   | 'joined'
   | 'private';
+
+/** Próximas: agendadas e em andamento. Passadas: concluídas e canceladas. */
+export type SessionTimeframe = 'upcoming' | 'past';
+
+/** Recortes aceitos por `GET api/gameplay-sessions?type=`. */
+export type SessionListType =
+  | 'public'
+  | 'my_sessions'
+  | 'invites'
+  | 'all'
+  | 'hosted'
+  | 'joined'
+  | 'private';
+
+export interface SessionListPage {
+  rows: GameplaySession[];
+  total: number;
+  hasMore: boolean;
+}

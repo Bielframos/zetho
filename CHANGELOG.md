@@ -4,6 +4,47 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.41.1] - 2026-12-09
+
+### Correções
+
+- Refinado o filtro de reviews da comunidade.
+
+## [1.41.0] - 2026-12-02
+
+### Novidades
+
+- Atalhos para somar tempo aos jogos em andamento.
+- Adicione jogos direto de uma lista e veja as capas no seletor de listas.
+- Registro mais compacto e ajustes no feed e na comparação de perfis.
+
+## [1.40.0] - 2026-12-01
+
+### Novidades
+
+- Diário de jogos: anote quando começou, quando zerou e o que achou.
+- Registre qualquer jogo em três passos, de qualquer tela.
+- Suas estatísticas de jogo em gráficos, direto no perfil.
+- "Continue jogando" no topo do feed e a aba "Em alta" com o que a comunidade está curtindo.
+- Conquistas no perfil, com suas insígnias favoritas em destaque.
+- Descubra o quanto seus gostos combinam com os de outro jogador.
+- Jogatinas com convites, canal de voz e lembrete 1 hora antes.
+- Avisos de novos seguidores, curtidas e lançamentos da sua lista de desejos.
+- Reviews com aviso de spoiler.
+- Bloqueio de perfis e denúncia de conteúdo.
+
+### Melhorias
+
+- Nova barra de navegação no celular.
+- Busca mais rápida, com resultados enquanto você digita.
+- Perfil e Minha conta mais organizados.
+- Crie sua conta e monte sua estante em poucos toques.
+- Instale o Zetho como app no celular ou no computador.
+
+### Correções
+
+- Ranking semanal mais justo, respostas do fórum que não se perdem e outros pequenos ajustes pelo app.
+
 ## [1.39.0] - 2026-11-18
 
 ### Novidades

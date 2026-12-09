@@ -1,15 +1,20 @@
-import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
-import { FeedReviewContent } from '../../components/feed-review-content';
-import { FeedReviewVotes } from '../../components/feed-review-votes';
+import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { ReportAction } from '../../../../shared/app/safety/report-action';
+import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
 import { InfiniteScrollDirective } from '../../../../shared/ui/infinite-scroll';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { UiSkeleton } from '../../../../shared/ui/skeleton';
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
+import { FeedReviewContent, getReviewText } from '../../components/feed-review-content';
+import { FeedReviewVotes } from '../../components/feed-review-votes';
+import { ReviewSpoilerGate } from '../../components/review-spoiler-gate';
 import {
   RatingFeedRow,
+  RatingsFeedResponse,
   RatingsService,
 } from '../../ratings.service';
 
@@ -18,7 +23,8 @@ const PAGE_SIZE = 12;
 @Component({
   selector: 'app-reviews-feed',
   standalone: true,
-  imports: [UiFounderBadge,
+  imports: [
+    UiFounderBadge,
     FeedReviewContent,
     FeedReviewVotes,
     InfiniteScrollDirective,
@@ -26,11 +32,15 @@ const PAGE_SIZE = 12;
     RouterLink,
     UiLoading,
     UiSkeleton,
+    ReviewSpoilerGate,
+    ReportAction,
   ],
   templateUrl: './reviews-feed.html',
 })
 export class ReviewsFeedPage {
   private readonly ratingsService = inject(RatingsService);
+  private readonly document = inject(DOCUMENT);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly runAsSsrTask = createSsrTaskRunner();
 
   readonly reviews = signal<RatingFeedRow[]>([]);
@@ -72,10 +82,7 @@ export class ReviewsFeedPage {
     const nextPage = this.page() + 1;
 
     try {
-      const response = await this.ratingsService.getRatingsFeed(
-        nextPage,
-        PAGE_SIZE,
-      );
+      const response = await this.loadReviewsPage(nextPage);
       this.reviews.update((reviews) =>
         this.mergeReviews(reviews, response.items),
       );
@@ -104,7 +111,7 @@ export class ReviewsFeedPage {
       this.loadMoreError.set(false);
 
       try {
-        const response = await this.ratingsService.getRatingsFeed(1, PAGE_SIZE);
+        const response = await this.loadReviewsPage(1);
         this.reviews.set(response.items);
         this.page.set(response.page);
         this.totalPages.set(response.totalPages);
@@ -115,6 +122,19 @@ export class ReviewsFeedPage {
         this.loading.set(false);
       }
     });
+  }
+
+  private async loadReviewsPage(page: number): Promise<RatingsFeedResponse> {
+    for (;;) {
+      const response = await this.ratingsService.getRatingsFeed(page, PAGE_SIZE);
+      const items = response.items.filter(({ content }) =>
+        content && getReviewText(this.document, this.sanitizer, content),
+      );
+      if (items.length > 0 || response.page >= response.totalPages) {
+        return { ...response, items };
+      }
+      page = response.page + 1;
+    }
   }
 
   private mergeReviews(

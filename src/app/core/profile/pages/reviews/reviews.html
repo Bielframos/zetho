@@ -1,0 +1,192 @@
+<section>
+  <header
+    class="w-full justify-between gap-4 border-b border-gray-6 p-4 md:flex md:items-end"
+  >
+    <div>
+      <h1 class="max-w-xl text-2xl font-medium">Reviews</h1>
+      <span class="text-gray-11" aria-live="polite">
+        @if (loading()) {
+          Carregando reviews
+        } @else if (error()) {
+          Contagem indisponível
+        } @else {
+          {{ total() }} {{ total() === 1 ? 'review' : 'reviews' }}
+        }
+      </span>
+    </div>
+
+    <ui-segmented-control
+      class="max-md:mt-4"
+      label="Ordenar reviews"
+      [options]="sortOptions"
+      [value]="sort()"
+      (valueChange)="setSort($event)"
+    />
+  </header>
+
+  @if (loading()) {
+    <div class="flex flex-col divide-y divide-gray-6" aria-busy="true">
+      @for (item of [1, 2, 3]; track item) {
+        <div class="flex flex-col gap-3 p-4">
+          <div class="flex items-center gap-3">
+            <div class="h-16 w-11 overflow-hidden rounded">
+              <ui-skeleton [height]="64"></ui-skeleton>
+            </div>
+            <div class="flex flex-1 flex-col gap-2">
+              <ui-skeleton [height]="14" [width]="40"></ui-skeleton>
+              <ui-skeleton [height]="10" [width]="20"></ui-skeleton>
+            </div>
+          </div>
+          <ui-skeleton [height]="18" [width]="60"></ui-skeleton>
+          <ui-skeleton [height]="12"></ui-skeleton>
+          <ui-skeleton [height]="12" [width]="75"></ui-skeleton>
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <div
+      class="m-4 border border-danger-line bg-danger-bg px-4 py-8 text-center"
+      role="alert"
+    >
+      <i class="ph ph-warning-circle text-2xl text-danger" aria-hidden="true"></i>
+      <p class="mt-2 text-gray-11">Não foi possível carregar as reviews.</p>
+      <button type="button" class="ui-secondary-btn mt-4" (click)="retry()">
+        Tentar novamente
+      </button>
+    </div>
+  } @else if (reviews().length === 0) {
+    <ui-empty-state
+      icon="ph ph-star"
+      [title]="itsMe() ? 'Você ainda não escreveu reviews' : 'Nenhuma review ainda'"
+      [description]="
+        itsMe()
+          ? 'Quando você escrever uma review na página de um jogo, ela aparece aqui.'
+          : 'Quando ' + gamertag() + ' escrever uma review, ela aparece aqui.'
+      "
+      headingLevel="h2"
+    />
+  } @else {
+    <ol class="flex flex-col divide-y divide-gray-6" aria-label="Reviews">
+      @for (review of reviews(); track review.$id) {
+        <li>
+          <article class="flex flex-col gap-3 p-4">
+            <header class="flex items-center gap-3">
+              @if (review.game) {
+                <a
+                  [routerLink]="['/jogo', review.game.slug]"
+                  class="group flex min-w-0 items-center gap-3"
+                >
+                  @if (review.game.coverUrl) {
+                    <img
+                      [src]="review.game.coverUrl"
+                      [alt]="'Capa de ' + review.game.name"
+                      class="h-16 w-11 shrink-0 rounded bg-gray-4 object-cover"
+                    />
+                  } @else {
+                    <span
+                      class="flex h-16 w-11 shrink-0 items-center justify-center rounded border border-dashed border-gray-6 bg-gray-2"
+                      aria-hidden="true"
+                    >
+                      <i class="ph ph-game-controller text-gray-9"></i>
+                    </span>
+                  }
+                  <span class="flex min-w-0 flex-col">
+                    <span
+                      class="truncate text-sm font-medium text-gray-12 group-hover:underline"
+                    >
+                      {{ review.game.name }}
+                    </span>
+                    <time
+                      class="text-xs text-gray-10"
+                      [attr.datetime]="review.$createdAt"
+                    >
+                      {{ review.$createdAt | relativeTime }}
+                    </time>
+                  </span>
+                </a>
+              } @else {
+                <time
+                  class="text-xs text-gray-10"
+                  [attr.datetime]="review.$createdAt"
+                >
+                  {{ review.$createdAt | relativeTime }}
+                </time>
+              }
+
+              <div
+                class="ml-auto flex shrink-0 items-center gap-1 text-warning"
+                [attr.aria-label]="'Nota ' + review.rating + ' de 5'"
+              >
+                <i class="ph-fill ph-star" aria-hidden="true"></i>
+                <span class="ml-1 font-bold tabular-nums text-gray-12">
+                  {{ review.rating.toFixed(1) }}
+                </span>
+              </div>
+            </header>
+
+            <ui-review-spoiler-gate
+              #spoiler="spoilerGate"
+              [active]="review.containsSpoilers"
+              [controls]="'profile-review-' + review.$id"
+            />
+            @if (spoiler.open() && (review.title || review.content)) {
+              <div
+                class="flex flex-col gap-3"
+                [id]="'profile-review-' + review.$id"
+              >
+                @if (review.title) {
+                  <h2 class="text-lg font-medium text-gray-12">
+                    {{ review.title }}
+                  </h2>
+                }
+                @if (review.content) {
+                  <ui-feed-review-content
+                    [reviewId]="review.$id"
+                    [content]="review.content"
+                  />
+                }
+              </div>
+            }
+
+            <footer class="flex justify-end">
+              <ui-feed-review-votes
+                [reviewId]="review.$id"
+                [voteCount]="review.voteCount || 0"
+                (countChanged)="updateReviewVoteCount(review.$id, $event)"
+              />
+            </footer>
+          </article>
+        </li>
+      }
+    </ol>
+
+    <div
+      uiInfiniteScroll
+      rootMargin="600px"
+      [disabled]="loadingMore() || loadMoreError() || !hasMore()"
+      (scrolled)="loadMore()"
+      class="flex min-h-16 items-center justify-center px-4"
+      aria-live="polite"
+    >
+      @if (loadingMore()) {
+        <ui-loading
+          [inline]="true"
+          size="sm"
+          fallback="Carregando mais reviews"
+        ></ui-loading>
+      } @else if (loadMoreError()) {
+        <button
+          type="button"
+          class="ui-secondary-btn my-4"
+          (click)="retryLoadMore()"
+        >
+          Tentar carregar mais
+        </button>
+      } @else if (hasMore()) {
+        <button type="button" class="ui-secondary-btn my-4" (click)="loadMore()">
+          Carregar mais
+        </button>
+      }
+    </div>
+  }
+</section>

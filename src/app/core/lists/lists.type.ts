@@ -30,6 +30,8 @@ type ZereiListItem = {
   reason?: string;
   sources?: string[];
   releaseDate?: string;
+  /** Nota pessoal do dono (só listas pessoais; texto puro, até 280 caracteres). */
+  note?: string | null;
 
   list: string;
   game: string;

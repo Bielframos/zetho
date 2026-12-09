@@ -1,11 +1,11 @@
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
 import { UiCheckbox } from '../../../../shared/ui/checkbox';
+import { DOCUMENT } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import {
   FormControl,
   FormGroup,
   ReactiveFormsModule,
-  ValidatorFn,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,6 +16,13 @@ import { UserProfileService } from '../../../userProfiles/userProfile.service';
 import { appwrite } from '../../../../shared/infra/appwrite/appwrite.client';
 import { environment } from '../../../../../environments/environment';
 import { themeCampaignId } from '../../../themes/theme-campaign-route';
+import { GamertagHelp } from '../../components/gamertag-help';
+import { OAuthButtons } from '../../components/oauth-buttons';
+import {
+  RegisterError,
+  RegisterField,
+  registerErrorFor,
+} from './register-errors';
 
 interface InviterPreview {
   gamertag: string;
@@ -31,7 +38,16 @@ import {
 @Component({
   selector: 'app-register-page',
   standalone: true,
-  imports: [UiFounderBadge, UiCheckbox, UiInput, ReactiveFormsModule, RouterLink, UiLoading],
+  imports: [
+    UiFounderBadge,
+    UiCheckbox,
+    UiInput,
+    ReactiveFormsModule,
+    RouterLink,
+    UiLoading,
+    GamertagHelp,
+    OAuthButtons,
+  ],
   templateUrl: './register.html',
   host: {
     class: 'flex w-full flex-1',
@@ -42,11 +58,13 @@ export class RegisterPage {
   private route = inject(ActivatedRoute);
   private authStore = inject(AuthStore);
   private profileService = inject(UserProfileService);
+  private document = inject(DOCUMENT);
   readonly campaignId = themeCampaignId(this.route.snapshot.queryParamMap.get('tema'));
 
   isSubmitting = signal(false);
   inviteExpanded = signal(false);
   inviter = signal<InviterPreview | null>(null);
+  submitError = signal<RegisterError | null>(null);
 
   constructor() {
     const code = this.route.snapshot.queryParamMap.get('invite');
@@ -82,54 +100,41 @@ export class RegisterPage {
     });
   }
 
-  private passwordMatch: ValidatorFn = (group) => {
-    const pass = group.get('password')?.value;
-    const confirm = group.get('confirmPassword')?.value;
-    if (pass && confirm && pass !== confirm) {
-      return { passwordsMismatch: true };
-    }
-    return null;
-  };
-
-  form = new FormGroup(
-    {
-      name: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, nameValidator],
-      }),
-      gamertag: new FormControl('', {
-        nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.minLength(3),
-          gamertagFormatValidator,
-        ],
-        asyncValidators: [gamertagAsyncValidator(this.profileService)],
-        updateOn: 'blur',
-      }),
-      email: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.email],
-      }),
-      password: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.minLength(8)],
-      }),
-      confirmPassword: new FormControl('', {
-        validators: [Validators.required],
-      }),
-      profileSharingAllowed: new FormControl(false, { nonNullable: true }),
-      inviteCode: new FormControl('', {
-        nonNullable: true,
-      }),
-    },
-    { validators: [this.passwordMatch] },
-  );
+  form = new FormGroup({
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [nameValidator],
+    }),
+    gamertag: new FormControl('', {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.minLength(3),
+        gamertagFormatValidator,
+      ],
+      asyncValidators: [gamertagAsyncValidator(this.profileService)],
+      updateOn: 'blur',
+    }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
+    password: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(8)],
+    }),
+    profileSharingAllowed: new FormControl(false, { nonNullable: true }),
+    inviteCode: new FormControl('', {
+      nonNullable: true,
+    }),
+  });
 
   async submit() {
     if (this.isSubmitting() || this.form.pending) return;
+    this.submitError.set(null);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.focusFirstInvalid();
       return;
     }
 
@@ -152,10 +157,37 @@ export class RegisterPage {
         await this.router.navigate(['/comecar']);
       }
     } catch (e) {
-      this.form.setErrors({ submitFailed: true });
+      this.showError(registerErrorFor(e));
     } finally {
       this.isSubmitting.set(false);
     }
+  }
+
+  /** Mensagem de servidor ligada ao campo; some assim que o campo é editado. */
+  serverError(field: RegisterField): string | null {
+    const error = this.form.controls[field].errors?.['server'];
+    return typeof error === 'string' ? error : null;
+  }
+
+  private showError(error: RegisterError) {
+    this.submitError.set(error);
+    if (!error.field) return;
+    if (error.field === 'inviteCode') this.inviteExpanded.set(true);
+    const control = this.form.controls[error.field];
+    control.setErrors({ ...(control.errors ?? {}), server: error.message });
+    control.markAsTouched();
+    this.focusFirstInvalid();
+  }
+
+  private focusFirstInvalid() {
+    // Runs after the next render, when the invalid state is in the DOM.
+    setTimeout(() =>
+      this.document
+        .querySelector<HTMLElement>(
+          'app-register-page input[aria-invalid="true"]',
+        )
+        ?.focus(),
+    );
   }
 
   get gamertag() {

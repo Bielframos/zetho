@@ -15,7 +15,16 @@
             }
           </div>
           <div class="min-w-0 flex-1">
-            <p class="text-sm text-blue-11">{{ sess.gameName }}</p>
+            <p class="flex flex-wrap items-center gap-2 text-sm text-blue-11">
+              {{ sess.gameName }}
+              @if (sess.status === 'active') {
+                <span class="rounded-full bg-blue-3 px-2 py-0.5 text-xs text-blue-11">Em andamento</span>
+              } @else if (sess.status === 'completed') {
+                <span class="rounded-full bg-gray-3 px-2 py-0.5 text-xs text-gray-11">Concluída</span>
+              } @else if (sess.status === 'cancelled') {
+                <span class="rounded-full bg-gray-3 px-2 py-0.5 text-xs text-gray-11">Cancelada</span>
+              }
+            </p>
             <h1 class="mt-2 text-3xl leading-[1.05] text-gray-12 md:text-5xl">{{ sess.title }}</h1>
             <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-11">
               <span><i class="ph ph-calendar-blank text-blue-11"></i> {{ formattedDate() }}</span>
@@ -65,6 +74,11 @@
       </section>
 
       <footer class="flex flex-wrap justify-end gap-2 px-4 py-5 md:px-6">
+        @if (sess.status === 'scheduled' || sess.status === 'active') {
+          <button type="button" class="ui-ghost-btn" (click)="addToCalendar()">
+            <i class="ph ph-calendar-plus" aria-hidden="true"></i>Adicionar ao calendário
+          </button>
+        }
         @if (sess.status !== 'scheduled') {
           <span class="self-center text-sm text-gray-11">Esta Jogatina não aceita novas participações.</span>
         } @else if (!authStore.isAuthenticated()) {
@@ -72,8 +86,11 @@
           <a [routerLink]="'/registrar'" class="ui-secondary-btn">Criar conta</a>
         } @else if (sess.myParticipantStatus === 'pending') {
           <span class="self-center text-sm text-gray-11">Sua solicitação está pendente.</span>
-        } @else if (sess.myParticipantStatus === 'confirmed') {
+        } @else if (sess.myParticipantStatus === 'confirmed' || isHost()) {
           <span class="self-center text-sm text-gray-11">Você já participa desta Jogatina.</span>
+          <a [routerLink]="'/sessions'" [queryParams]="{ id: sess.$id }" class="ui-secondary-btn">
+            <i class="ph ph-headset" aria-hidden="true"></i>Abrir detalhes e canal de voz
+          </a>
         } @else if (isFull()) {
           <span class="self-center text-sm text-gray-11">Esta Jogatina está lotada.</span>
         } @else {

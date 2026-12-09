@@ -18,6 +18,7 @@
         class="w-full bg-gray-2 px-4 py-3 pl-11 text-base text-gray-12 placeholder:text-gray-11 focus:outline-none focus:ring-2 focus:ring-focus-ring"
         placeholder="Busque jogos ou perfis"
         [formControl]="mobileSearchControl"
+        (keydown.enter)="submitMobileSearch()"
       />
     </label>
   </div>
@@ -52,71 +53,70 @@
     }
   </header>
 
-  @if (showInitialSearch()) {
-  <section
-    class="mx-auto flex min-h-[calc(100dvh-12rem)] w-full max-w-xl flex-col items-center px-5 pb-12 pt-16 text-center sm:px-8 sm:pt-24"
-    aria-labelledby="search-title"
+  @if (isHypedUpcomingView() && searchType() === 'games') {
+  <div
+    class="flex items-center justify-between gap-3 border-b border-gray-6 px-4 py-3"
   >
-    <span
-      class="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-7/50 bg-gray-1 px-3 py-1.5 text-xs text-blue-11"
-      ><i class="ph ph-magnifying-glass" aria-hidden="true"></i> Explore o
-      Zetho</span
-    >
-    <h1
-      id="search-title"
-      class="text-4xl font-medium leading-tight tracking-tight sm:text-5xl"
-    >
-      @if (searchType() === 'games') { Encontre jogos } @else { Encontre
-      jogadores }
+    <h1 class="flex items-center gap-2 text-lg text-gray-12">
+      <i class="ph ph-calendar-star text-blue-11" aria-hidden="true"></i> Mais
+      aguardados
     </h1>
-    <p class="mt-5 max-w-sm text-sm leading-7 text-gray-11">
-      @if (searchType() === 'games') { Busque pelo nome ou explore jogos por
-      gênero, ano e desenvolvedora. } @else { Busque pelo nome de um jogador
-      para conhecer seu perfil e seus jogos. }
-    </p>
-    <form
-      class="mt-9 w-full"
-      [formGroup]="initialSearchForm"
-      (ngSubmit)="submitInitialSearch()"
+    <a
+      routerLink="/buscar"
+      class="rounded text-sm text-blue-11 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+      >Voltar à busca</a
     >
-      <label class="relative block w-full text-left">
-        <span class="sr-only"
-          >{{ searchType() === 'games' ? 'Nome do jogo' : 'Nome do jogador'
-          }}</span
-        >
-        <i
-          class="ph ph-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-11"
-          aria-hidden="true"
-        ></i>
-        <input
-          #searchInput
-          data-search-input
-          type="search"
-          enterkeyhint="search"
-          class="min-h-12 w-full rounded-lg border border-gray-6 bg-transparent py-3 pl-11 pr-4 text-base text-gray-12 placeholder:text-gray-10 focus:outline-none focus:ring-2 focus:ring-focus-ring"
-          [placeholder]="searchType() === 'games' ? 'Buscar um jogo' : 'Buscar um jogador'"
-          formControlName="query"
-          [attr.minlength]="minSearchLength"
-          required
-        />
-      </label>
-      <button
-        type="submit"
-        class="ui-primary-btn mt-4 min-h-12 w-full justify-center"
+  </div>
+  }
+
+  @if (showInitialSearch()) {
+  <section aria-labelledby="search-title">
+    <div class="border-b border-gray-6 px-4 py-6 text-center sm:py-8">
+      <h1
+        id="search-title"
+        class="text-2xl font-medium leading-tight text-gray-12 sm:text-3xl"
       >
-        Buscar
-      </button>
-    </form>
-    @if (searchType() === 'games') {
-    <button
-      type="button"
-      class="ui-secondary-btn mt-4 gap-2"
-      (click)="filtersOpen.set(true)"
-    >
-      <i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Explorar jogos
-      por filtros
-    </button>
-    }
+        @if (searchType() === 'games') { Procurando algum jogo? } @else {
+        Procurando alguém? }
+      </h1>
+      <p class="mx-auto mt-2 max-w-lg text-sm text-gray-11">
+        @if (searchType() === 'games') { Registre, avalie e veja o que a
+        comunidade acha de cada jogo. } @else { Encontre amigos e descubra o que
+        eles estão jogando. }
+      </p>
+      <form
+        class="mx-auto mt-5 w-full max-w-xl"
+        role="search"
+        [formGroup]="initialSearchForm"
+        (ngSubmit)="submitInitialSearch()"
+      >
+        <label class="relative block w-full min-w-0 text-left">
+          <span class="sr-only"
+            >{{ searchType() === 'games' ? 'Nome do jogo' : 'Nome do jogador'
+            }}</span
+          >
+          <i
+            class="ph ph-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-11"
+            aria-hidden="true"
+          ></i>
+          <input
+            #searchInput
+            data-search-input
+            type="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            class="min-h-12 w-full rounded-lg border border-line-strong bg-transparent py-3 pl-11 pr-4 text-base text-gray-12 placeholder:text-gray-10 focus:outline-none focus:ring-2 focus:ring-focus-ring"
+            [placeholder]="searchType() === 'games' ? 'Ex.: Hollow Knight' : 'Ex.: nome de um jogador'"
+            formControlName="query"
+          />
+        </label>
+      </form>
+    </div>
+
+    <app-search-discovery
+      [showGames]="searchType() === 'games'"
+      (pick)="searchRecent($event)"
+    />
   </section>
   } @else if (!canSearch()) {
   <p class="p-4 text-gray-11">
@@ -137,7 +137,7 @@
     normalizedQuery() }}"}. }
   </p>
   } @else { @if (searchType() === 'games') {
-  <ul class="grid grid-cols-3 sm:grid-cols-4 gap-px">
+  <ul class="grid grid-cols-3 sm:grid-cols-4 gap-px" (click)="onResultClick($event)">
     @for (game of gameResults(); track game.$id) {
     <li class="flex min-w-0 flex-col">
       <ui-game-card
@@ -150,7 +150,7 @@
     }
   </ul>
   } @else {
-  <ul class="divide-y divide-gray-6">
+  <ul class="divide-y divide-gray-6" (click)="onResultClick($event)">
     @for (player of playerResults(); track player.$id) {
     <li><ui-profile-card [profile]="player"></ui-profile-card></li>
     }

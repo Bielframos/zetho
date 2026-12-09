@@ -22,6 +22,8 @@ import { AppStartingRating } from '../../../../../shared/ui/star-rating/star-rat
 import { UiLoading } from '../../../../../shared/ui/loading';
 import { UiShareModal } from '../../../../share/share-modal';
 import { ShareCardData } from '../../../../share/share.types';
+import { ReviewSpoilerGate } from '../../../../ratings/components/review-spoiler-gate';
+import { ReportAction } from '../../../../../shared/app/safety/report-action';
 
 @Component({
   selector: 'ui-game-reviews',
@@ -34,6 +36,8 @@ import { ShareCardData } from '../../../../share/share.types';
     AppStartingRating,
     UiLoading,
     UiShareModal,
+    ReviewSpoilerGate,
+    ReportAction,
   ],
   template: `
     <article>
@@ -93,9 +97,26 @@ import { ShareCardData } from '../../../../share/share.types';
             <app-rich-text-editor
               [content]="editContent()"
               (contentChange)="onContentChange($event)"
-              placeholder="Escreva sua análise detalhada. Use negrito, citações, listas e blocos de código para formatar..."
+              placeholder="Escreva sua análise. Dá para usar negrito, itálico, listas, citações e títulos."
             ></app-rich-text-editor>
           </div>
+
+          <label
+            class="flex cursor-pointer items-start gap-3 text-sm text-gray-12"
+          >
+            <input
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 shrink-0 accent-blue-9 focus:ring-2 focus:ring-focus-ring"
+              [checked]="editSpoiler()"
+              (change)="editSpoiler.set($any($event.target).checked)"
+            />
+            <span class="flex flex-col gap-0.5">
+              <span>Contém spoilers</span>
+              <span class="text-xs text-gray-11">
+                O título e o texto ficam ocultos até cada pessoa escolher ver.
+              </span>
+            </span>
+          </label>
 
           <div class="flex justify-between items-center">
             <div>
@@ -152,16 +173,25 @@ import { ShareCardData } from '../../../../share/share.types';
                     mine.rating.toFixed(1)
                   }}</span>
                 </div>
-                @if (mine.title) {
-                  <h4 class="font-medium text-lg text-gray-12">
-                    "{{ mine.title }}"
-                  </h4>
-                }
-                @if (mine.content) {
-                  <div
-                    class="prose   max-w-none prose-p:font-light"
-                    [innerHTML]="mine.content"
-                  ></div>
+                <ui-review-spoiler-gate
+                  #mineSpoiler="spoilerGate"
+                  [active]="mine.containsSpoilers"
+                  [controls]="'review-text-' + mine.$id"
+                />
+                @if (mineSpoiler.open() && (mine.title || mine.content)) {
+                  <div class="flex flex-col gap-3" [id]="'review-text-' + mine.$id">
+                    @if (mine.title) {
+                      <h4 class="font-medium text-lg text-gray-12">
+                        "{{ mine.title }}"
+                      </h4>
+                    }
+                    @if (mine.content) {
+                      <div
+                        class="prose   max-w-none prose-p:font-light"
+                        [innerHTML]="mine.content"
+                      ></div>
+                    }
+                  </div>
                 }
                 <footer class="flex gap-3 items-center">
                   <img
@@ -243,16 +273,25 @@ import { ShareCardData } from '../../../../share/share.types';
                     review.rating.toFixed(1)
                   }}</span>
                 </div>
-                @if (review.title) {
-                  <h4 class="font-medium text-lg text-gray-12">
-                    "{{ review.title }}"
-                  </h4>
-                }
-                @if (review.content) {
-                  <div
-                    class="prose   max-w-none prose-p:font-light"
-                    [innerHTML]="review.content"
-                  ></div>
+                <ui-review-spoiler-gate
+                  #reviewSpoiler="spoilerGate"
+                  [active]="review.containsSpoilers"
+                  [controls]="'review-text-' + review.$id"
+                />
+                @if (reviewSpoiler.open() && (review.title || review.content)) {
+                  <div class="flex flex-col gap-3" [id]="'review-text-' + review.$id">
+                    @if (review.title) {
+                      <h4 class="font-medium text-lg text-gray-12">
+                        "{{ review.title }}"
+                      </h4>
+                    }
+                    @if (review.content) {
+                      <div
+                        class="prose   max-w-none prose-p:font-light"
+                        [innerHTML]="review.content"
+                      ></div>
+                    }
+                  </div>
                 }
                 <footer class="flex gap-3 items-center">
                   <a
@@ -292,6 +331,11 @@ import { ShareCardData } from '../../../../share/share.types';
                     >
                       <i class="ph ph-caret-down text-lg"></i>
                     </button>
+                    <app-report-action
+                      targetType="review"
+                      [targetId]="review.$id"
+                      [subject]="'a review de @' + (review.profile?.gamertag || 'jogador')"
+                    />
                   </div>
                 </footer>
               </div>
@@ -341,7 +385,8 @@ export class UiGameReviews implements OnInit {
           mine.profile?.avatarUrl ?? this.authStore.profile()?.avatarUrl ?? null,
       },
       rating: mine.rating,
-      content: mine.title || mine.content || null,
+      // Review com spoiler: o card leva só nota, jogo e autor.
+      content: mine.containsSpoilers ? null : mine.title || mine.content || null,
     };
   });
 
@@ -361,6 +406,7 @@ export class UiGameReviews implements OnInit {
   editRating = signal<number>(0);
   editTitle = signal<string>('');
   editContent = signal<string>('');
+  editSpoiler = signal(false);
 
   constructor() {
     effect(() => {
@@ -392,6 +438,7 @@ export class UiGameReviews implements OnInit {
     this.editRating.set(0);
     this.editTitle.set('');
     this.editContent.set('');
+    this.editSpoiler.set(false);
   }
 
   async loadPage() {
@@ -443,6 +490,7 @@ export class UiGameReviews implements OnInit {
         this.editRating.set(mine.rating);
         this.editTitle.set(mine.title || '');
         this.editContent.set(mine.content || '');
+        this.editSpoiler.set(mine.containsSpoilers === true);
       } else {
         this.clearEditFields();
       }
@@ -453,6 +501,7 @@ export class UiGameReviews implements OnInit {
     this.editRating.set(mine.rating);
     this.editTitle.set(mine.title || '');
     this.editContent.set(mine.content || '');
+    this.editSpoiler.set(mine.containsSpoilers === true);
     this.showForm.set(true);
   }
 
@@ -474,6 +523,7 @@ export class UiGameReviews implements OnInit {
         rating: this.editRating(),
         title: this.editTitle(),
         content: this.editContent(),
+        containsSpoilers: this.editSpoiler(),
       });
 
       // Se o usuário escreveu uma review qualificada pela primeira vez, atualizar o saldo local de moedas visualmente

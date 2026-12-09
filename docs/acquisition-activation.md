@@ -10,14 +10,14 @@ Visitantes guardam uma intenção de 30 minutos em sessionStorage (com fallback 
 
 Os CTAs verificam a geração de sessão antes de obter e usar o JWT. Respostas de sessão antiga não atualizam a UI. Retries da mesma intenção usam o mesmo identificador. Se a API ainda não tiver a operação, o CTA mostra erro e permite tentar novamente; nunca usa o toggle como fallback.
 
-A conclusão do perfil responde `registration: { created, inviteAccepted }`. `created` só é verdadeiro na primeira conclusão persistida. O frontend emite cadastro exclusivamente com esse recibo; uma API antiga continua autenticando, mas não emite novos eventos de cadastro. Uma conta criada antes de falhar o perfil pode retomar a criação mediante autenticação. Sessões com perfil pendente completam o fluxo ao serem restauradas. Convite inválido não cria perfil nem recebe bônus. Convites aceitos são confirmados pela transação do servidor, nunca pelo preview ou pela URL.
+A conclusão do perfil responde `registration: { created, inviteAccepted }`. `created` só é verdadeiro na primeira conclusão persistida. O frontend emite cadastro exclusivamente com esse recibo; uma API antiga continua autenticando, mas não emite novos eventos de cadastro. Uma conta criada antes de falhar o perfil pode retomar a criação mediante autenticação. Sessões com perfil pendente completam o fluxo ao serem restauradas. Uma conta autenticada sem perfil (login com Google ou Discord, ou cadastro interrompido) fica pendente, sem acesso ao app, até escolher a gamertag em `/entrar/gamertag`; o `method` do cadastro vem da identidade social vinculada à conta no Appwrite e, sem ela, é `password`. A volta do provedor só é aceita na aba que iniciou o login (estado aleatório guardado em sessionStorage), e o destino segue as mesmas regras do login. Convite inválido não cria perfil nem recebe bônus. Convites aceitos são confirmados pela transação do servidor, nunca pelo preview ou pela URL.
 
 ## Contrato de analytics
 
 | Evento | Momento | Parâmetros adicionais |
 | --- | --- | --- |
 | `content_cta_click` | Ação explícita, antes de autenticação/escrita | origem e CTA |
-| `sign_up` | Recibo de conclusão real de conta/perfil | `method=password`, `invite_status=accepted\|none` |
+| `sign_up` | Recibo de conclusão real de conta/perfil | `method=password\|google\|discord`, `invite_status=accepted\|none` |
 | `content_action_complete` | Confirmação persistida da operação de inclusão | origem e CTA |
 | `first_game_saved` | Primeiro status de biblioteca persistido para a pessoa | `game_id` efetivamente salvo |
 

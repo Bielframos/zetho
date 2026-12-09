@@ -48,6 +48,18 @@
     }
   </nav>
 
+  @if (sessionsService.filter() !== 'invites') {
+  <div class="border-b border-gray-6 px-4 py-3">
+    <ui-segmented-control
+      class="max-w-xs"
+      label="Quando"
+      [options]="timeframeOptions"
+      [value]="sessionsService.timeframe()"
+      (valueChange)="setTimeframe($event)"
+    />
+  </div>
+  }
+
   <label class="relative block border-b border-gray-6">
     <span class="sr-only">Buscar Jogatinas</span>
     <i
@@ -106,11 +118,30 @@
   } @else {
   <ui-empty-state
     icon="ph ph-users-three"
-    title="Nenhuma jogatina por aqui"
+    [title]="emptyTitle()"
     description="Crie uma sessão de gameplay e jogue com outros jogadores."
     actionLabel="Criar Jogatina"
     (action)="openCreateModal()"
   />
+  }
+
+  @if (!sessionsService.loading() && sessionsService.hasMore()) {
+  <div class="flex justify-center border-b border-gray-6 px-4 py-4">
+    <button
+      type="button"
+      class="ui-secondary-btn min-w-40"
+      [disabled]="sessionsService.loadingMore()"
+      (click)="loadMore()"
+    >
+      @if (sessionsService.loadingMore()) {
+      <i class="ph ph-spinner animate-spin" aria-hidden="true"></i>
+      Carregando
+      } @else {
+      <i class="ph ph-arrow-down" aria-hidden="true"></i>
+      Carregar mais
+      }
+    </button>
+  </div>
   }
 
   <app-create-session-modal [(isOpen)]="isCreateModalOpen" />

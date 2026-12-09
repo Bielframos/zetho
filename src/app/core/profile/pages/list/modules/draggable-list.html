@@ -62,7 +62,9 @@
         [compact]="true"
         source="editorial_list"
       />
-      } }
+      } } @else {
+      <app-list-item-note [item]="item" [editable]="!!itsMe()" />
+      }
     </div>
     @if (itsMe()) {
     <app-list-card-menu [item]="item" />
@@ -72,9 +74,7 @@
   <ui-empty-state
     icon="ph ph-list-plus"
     title="Essa lista está vazia"
-    description="Busque jogos para adicionar e começar a organizar esta lista."
-    actionLabel="Buscar jogos"
-    actionLink="/buscar"
+    description="Adicione o primeiro jogo para começar a organizar esta lista."
     headingLevel="h2"
   />
   } @else {

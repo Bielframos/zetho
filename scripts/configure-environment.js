@@ -13,6 +13,41 @@ function loadEnvironment(root, overrides = process.env) {
   return { ...values, ...overrides };
 }
 
+// Social sign-in providers the frontend knows how to offer. Each one must also
+// be enabled with its credentials in the Appwrite console.
+const OAUTH_PROVIDERS = ["google", "discord"];
+
+function oauthProviders(value) {
+  const providers = [
+    ...new Set(
+      String(value ?? "")
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  const unknown = providers.filter((item) => !OAUTH_PROVIDERS.includes(item));
+  if (unknown.length) {
+    throw new Error(
+      `PUBLIC_OAUTH_PROVIDERS accepts only ${OAUTH_PROVIDERS.join(", ")}; received ${unknown.join(", ")}`,
+    );
+  }
+  return providers;
+}
+
+// Optional Web Push: the VAPID *public* key (base64url, 65-byte P-256 point).
+// The private key stays on the API. Empty disables push in the browser.
+function webPushPublicKey(value) {
+  const key = String(value ?? "").trim();
+  if (!key) return "";
+  if (!/^[A-Za-z0-9_-]{87}$/.test(key)) {
+    throw new Error(
+      "PUBLIC_WEB_PUSH_PUBLIC_KEY must be the base64url VAPID public key (87 characters)",
+    );
+  }
+  return key;
+}
+
 function publicConfiguration(env) {
   if (env.ZETHO_REQUIRE_PUBLIC_CONFIG === "1") {
     const required = [
@@ -44,6 +79,8 @@ function publicConfiguration(env) {
     appwriteProject: env.PUBLIC_APPWRITE_PROJECT || "zetho-local",
     themesBucketId: env.PUBLIC_THEMES_BUCKET_ID || "zetho-themes",
     zethoApiEndpoint: url("PUBLIC_API_URL", "http://localhost:3000/"),
+    oauthProviders: oauthProviders(env.PUBLIC_OAUTH_PROVIDERS),
+    webPushPublicKey: webPushPublicKey(env.PUBLIC_WEB_PUSH_PUBLIC_KEY),
     firebase: {
       apiKey: env.PUBLIC_FIREBASE_API_KEY || "",
       authDomain: env.PUBLIC_FIREBASE_AUTH_DOMAIN || "",

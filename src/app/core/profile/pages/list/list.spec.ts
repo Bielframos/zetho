@@ -7,12 +7,29 @@ import { of, Subject } from 'rxjs';
 import { AuthStore } from '../../../auth/auth.store';
 import { ProfileStore } from '../../../userProfiles/profile.store';
 import { ListController } from '../../../lists/list.controller';
+import { ListsController } from '../../../lists/lists.controller';
+import { GameService } from '../../../games/games.service';
+import { NotificationStore } from '../../../system/notifications/notification.store';
 import {
   DashboardService,
   ListSocialState,
 } from '../../../dashboard/dashboard.service';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { ListPage } from './list';
+import { ListAddGame } from './modules/list-add-game';
+
+@Component({
+  selector: 'app-report-action',
+  standalone: true,
+  template: '<span data-testid="report-list"></span>',
+})
+class MockReportAction {
+  @Input() targetType = '';
+  @Input() targetId = '';
+  @Input() subject = '';
+  @Input() variant = '';
+  @Input() buttonClass = '';
+}
 
 @Component({
   selector: 'ui-draggable-list',
@@ -47,6 +64,8 @@ describe('ListPage', () => {
   let profileCurrent: ReturnType<typeof signal<any>>;
   let listData: ReturnType<typeof signal<any>>;
   let listControllerMock: any;
+  let searchGame: jasmine.Spy;
+  let addItem: jasmine.Spy;
   let dashboardServiceSpy: {
     toggleListLike: jasmine.Spy;
     toggleListSave: jasmine.Spy;
@@ -70,6 +89,7 @@ describe('ListPage', () => {
     });
     listData = signal({
       $id: 'list-123',
+      ownerFingerprint: 'owner',
       title: 'Meus RPGs Favoritos',
       description: 'Uma seleção de RPGs clássicos',
       itemCount: 3,
@@ -83,7 +103,10 @@ describe('ListPage', () => {
       items: signal([]),
       totalItems: signal(3),
       slug$: new Subject<string>(),
+      recordAddedItem: jasmine.createSpy('recordAddedItem'),
     };
+    searchGame = jasmine.createSpy('searchGame').and.resolveTo({ rows: [] });
+    addItem = jasmine.createSpy('addItem');
 
     dashboardServiceSpy = {
       toggleListLike: jasmine
@@ -137,6 +160,9 @@ describe('ListPage', () => {
           provide: ListController,
           useValue: listControllerMock,
         },
+        { provide: ListsController, useValue: { addItem } },
+        { provide: GameService, useValue: { searchGame } },
+        { provide: NotificationStore, useValue: { show: jasmine.createSpy('show') } },
       ],
     })
       .overrideComponent(ListPage, {
@@ -147,7 +173,9 @@ describe('ListPage', () => {
             UiLoading,
             ReactiveFormsModule,
             MockAppListMenu,
+            ListAddGame,
             MockUiShareModal,
+            MockReportAction,
           ],
         },
       })
@@ -223,6 +251,59 @@ describe('ListPage', () => {
   });
 
   describe('Action buttons', () => {
+    it('only offers adding a game in the header of an owned personal list', () => {
+      expect(fixture.nativeElement.querySelector('app-list-add-game')).toBeNull();
+
+      authProfile.set({ $id: 'owner-id', fingerprint: 'owner' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('header app-list-add-game button[aria-label="Adicionar jogo"]')).toBeTruthy();
+
+      listData.set({ ...listData(), ownerType: 'system' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-list-add-game')).toBeNull();
+    });
+
+    it('searches for a game from the list and retains the selection if saving fails', async () => {
+      const game = { $id: 'game-1', name: 'Hollow Knight', coverUrl: '/cover.png' };
+      const updatedList = { ...listData(), itemCount: 4 };
+      const newItem = { $id: 'item-1' };
+      searchGame.and.resolveTo({ rows: [game] });
+      addItem.and.returnValues(undefined, { updatedList, newItem });
+
+      authProfile.set({ $id: 'owner-id', fingerprint: 'owner' });
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('app-list-add-game > button').click();
+      fixture.detectChanges();
+      const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('app-list-add-game dialog');
+      const save: HTMLButtonElement = dialog.querySelector('footer .ui-primary-btn')!;
+      expect(dialog.open).toBeTrue();
+      expect(save.disabled).toBeTrue();
+
+      const input = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+      input.value = 'Hollow';
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(searchGame).toHaveBeenCalledWith('Hollow', { pageSize: 8 });
+      dialog.querySelector<HTMLButtonElement>('[role="option"]')!.click();
+      fixture.detectChanges();
+
+      save.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(addItem).toHaveBeenCalledOnceWith({ list: listData(), game });
+      expect(dialog.open).toBeTrue();
+      expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Tente novamente');
+      expect(listControllerMock.recordAddedItem).not.toHaveBeenCalled();
+
+      save.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(addItem).toHaveBeenCalledTimes(2);
+      expect(listControllerMock.recordAddedItem).toHaveBeenCalledOnceWith(updatedList, newItem, game);
+      expect(dialog.open).toBeFalse();
+    });
+
     it('configures share button with ui-ghost-btn, touch target classes, and aria-label', () => {
       fixture.detectChanges();
       const shareBtn = fixture.nativeElement.querySelector(

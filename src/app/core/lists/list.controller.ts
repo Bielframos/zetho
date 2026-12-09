@@ -103,7 +103,7 @@ export class ListController {
   ) {
     this.slug$.subscribe((slug) => {
       if (slug) {
-        this.reset();
+        this.usePersonal();
         void this.load({ slug });
       }
     });
@@ -252,6 +252,43 @@ export class ListController {
   /* =======================
      Itens
      ======================= */
+
+  recordAddedItem(updatedList: ZereiListRow, newItem: ZereiListItemRow, game: GameRow) {
+    if (this.list()?.$id !== updatedList.$id) return;
+
+    const items = this.items();
+    const alreadyLoaded = items.some((item) => item.$id === newItem.$id);
+    const total = updatedList.itemCount ?? this.totalItems() + (alreadyLoaded ? 0 : 1);
+    // A próxima página usa o tamanho dos itens carregados como offset.
+    if (!alreadyLoaded && !this.hasMore() && items.length + 1 === total) {
+      this.items.set([...items, { ...newItem, game }]);
+    }
+    this.list.set(updatedList);
+    this.totalItems.set(total);
+    this.hasMore.set(this.items().length < total);
+  }
+
+  /**
+   * Salva a nota pessoal de um item. Lança o erro para quem chamou manter o
+   * texto digitado e avisar; em caso de sucesso, atualiza só a nota do item.
+   */
+  async updateItemNote(item: ZereiListItemRowExpanded, note: string | null) {
+    const generation = this.generation;
+    const list = this.list();
+    if (!list) return;
+    const saved = await this.listService.updateItemNote(
+      list.$id,
+      item.$id,
+      note,
+    );
+    if (generation !== this.generation) return;
+    const nextNote = saved?.note !== undefined ? saved.note : note;
+    this.items.update((state) =>
+      state.map((current) =>
+        current.$id === item.$id ? { ...current, note: nextNote } : current,
+      ),
+    );
+  }
 
   async removeItem(item: ZereiListItemRowExpanded) {
     const generation = this.generation;

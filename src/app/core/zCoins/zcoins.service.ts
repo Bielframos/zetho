@@ -4,9 +4,11 @@ import { AuthStore } from '../auth/auth.store';
 import { NotificationStore } from '../system/notifications/notification.store';
 import type { ZEntryRow } from '../../types';
 import {
-  WeeklyZCoinLeaderboardResponse,
+  ZCoinClientReason,
+  ZCoinEarningRule,
   ZCoinReason,
   ZCoinRewardPreview,
+  ZCoinStatementPage,
   ZCoinTransactionResponse,
 } from './zcoins.types';
 
@@ -22,15 +24,27 @@ const REWARD_TABLE = {
 
 @Injectable({ providedIn: 'root' })
 export class ZCoinsService {
+  private rulesRequest: Promise<ZCoinEarningRule[]> | null = null;
+
   constructor(
     private authStore: AuthStore,
     private notification: NotificationStore,
   ) {}
 
-  async applyInput(reason: ZCoinReason) {
+  /**
+   * Pede uma recompensa ao servidor. Fora o login diário, o pedido precisa do
+   * item que a gerou (lista, item de lista ou comentário): o servidor confere o
+   * dono, paga uma única vez por item e aplica um teto diário. Repetições e teto
+   * atingido voltam como 409 e são ignorados em silêncio.
+   */
+  async applyInput(reason: ZCoinClientReason, targetId?: string | null) {
     const profile = this.authStore.profile();
 
     if (!profile?.userId) {
+      return null;
+    }
+
+    if (reason !== 'daily_login' && !targetId) {
       return null;
     }
 
@@ -39,7 +53,9 @@ export class ZCoinsService {
         'zcoins/input',
         {
           method: 'POST',
-          body: JSON.stringify({ reason }),
+          body: JSON.stringify(
+            reason === 'daily_login' ? { reason } : { reason, targetId },
+          ),
         },
       );
 
@@ -53,7 +69,7 @@ export class ZCoinsService {
 
       return result;
     } catch (error: any) {
-      if (error?.status === 409 && reason === 'daily_login') {
+      if (error?.status === 409) {
         return null;
       }
 
@@ -99,13 +115,32 @@ export class ZCoinsService {
     }
   }
 
-  async getWeeklyLeaderboard(limit = 20) {
-    const safeLimit =
-      Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 20;
-    return this.request<WeeklyZCoinLeaderboardResponse>(
-      `zcoins/leaderboard/weekly?limit=${safeLimit}`,
+  /**
+   * Regras de "Como ganhar". São iguais para todo mundo, então a primeira
+   * resposta é reaproveitada; uma falha libera nova tentativa.
+   */
+  getEarningRules(): Promise<ZCoinEarningRule[]> {
+    this.rulesRequest ??= this.request<{ rules: ZCoinEarningRule[] }>(
+      'zcoins/rules',
       { method: 'GET' },
       { auth: false },
+    )
+      .then((response) => (Array.isArray(response?.rules) ? response.rules : []))
+      .catch((error) => {
+        this.rulesRequest = null;
+        throw error;
+      });
+    return this.rulesRequest;
+  }
+
+  /** Extrato da pessoa logada, do mais recente ao mais antigo. */
+  getStatement(params: { limit?: number; cursor?: string | null } = {}) {
+    const query = new URLSearchParams();
+    query.set('limit', String(params.limit ?? 20));
+    if (params.cursor) query.set('cursor', params.cursor);
+    return this.request<ZCoinStatementPage>(
+      `zcoins/me/transactions?${query.toString()}`,
+      { method: 'GET' },
     );
   }
 
