@@ -1,0 +1,150 @@
+@if (mobile()) {
+  @if (trigger()) {
+    <button
+      type="button"
+      class="flex min-h-12 w-full items-center gap-3 rounded-lg border border-gray-6 bg-gray-2 px-3 text-left text-sm text-gray-11 focus:ring-2 focus:ring-focus-ring"
+      aria-haspopup="dialog"
+      (click)="opened.set(true)"
+    >
+      <i class="ph ph-chat-circle text-blue-11" aria-hidden="true"></i>
+      <span class="flex-1">{{
+        draft() ? "Continuar escrevendo…" : trigger()
+      }}</span>
+      <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+    </button>
+  }
+  @if (!trigger() || opened()) {
+    <dialog
+      composerPanel
+      [attr.aria-label]="label() + ' ' + (subject() || '')"
+      [class.expanded]="expanded()"
+      (cancel)="$event.preventDefault(); dismiss()"
+      (keydown)="onEscape($event)"
+      (pointerdown)="$event.stopPropagation()"
+      (pointerup)="$event.stopPropagation()"
+      (click)="onBackdrop($event)"
+    >
+      <div class="flex min-h-0 flex-1 flex-col">
+        <header class="flex shrink-0 items-center pl-4 pr-1">
+          <div
+            class="flex min-w-0 flex-1 items-center gap-1 text-[13px] text-gray-11"
+          >
+            <span class="shrink-0">{{ label() }}</span>
+            <strong class="truncate font-medium text-gray-12">{{
+              subject()
+            }}</strong>
+          </div>
+          <button
+            type="button"
+            class="ui-ghost-btn size-11 rounded-lg"
+            data-size="icon"
+            [attr.aria-label]="
+              expanded() ? 'Recolher editor' : 'Expandir editor'
+            "
+            (mousedown)="$event.preventDefault()"
+            (click)="expanded.set(!expanded())"
+          >
+            <i
+              class="ph"
+              [class.ph-arrows-in-simple]="expanded()"
+              [class.ph-arrows-out-simple]="!expanded()"
+              aria-hidden="true"
+            ></i>
+          </button>
+          <button
+            type="button"
+            class="ui-ghost-btn size-11 rounded-lg"
+            data-size="icon"
+            aria-label="Fechar editor"
+            [disabled]="busy()"
+            (click)="dismiss()"
+          >
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </header>
+        <ng-container *ngTemplateOutlet="form" />
+      </div>
+    </dialog>
+  }
+} @else {
+  <ng-container *ngTemplateOutlet="form" />
+}
+
+<ng-template #form>
+  <form class="flex min-h-0 flex-1 flex-col" (submit)="submit($event)">
+    <div
+      class="fields"
+      (click)="focusField($event)"
+      [attr.inert]="busy() ? '' : null"
+    >
+      <ng-container
+        *ngTemplateOutlet="body(); context: { $implicit: mobile() }"
+      />
+    </div>
+    @if (error() && mobile()) {
+      <p role="alert" class="px-3 py-1 text-xs text-danger">{{ error() }}</p>
+    }
+    <footer class="flex shrink-0 items-center gap-1">
+      @if (mobile()) {
+        @if (editor(); as rich) {
+          <button
+            type="button"
+            class="ui-ghost-btn size-11 rounded-lg aria-pressed:bg-blue-3 aria-pressed:text-blue-11"
+            data-size="icon"
+            [disabled]="busy()"
+            aria-label="Formatação"
+            [attr.aria-pressed]="rich.formatting()"
+            (mousedown)="$event.preventDefault()"
+            (click)="rich.toggleFormatting()"
+          >
+            <i class="ph ph-text-aa text-[24px]" aria-hidden="true"></i>
+          </button>
+          @if (rich.mentionSearch) {
+            <button
+              type="button"
+              class="ui-ghost-btn size-11 rounded-lg"
+              data-size="icon"
+              [disabled]="busy()"
+              aria-label="Inserir menção"
+              (mousedown)="$event.preventDefault()"
+              (click)="rich.openMentions()"
+            >
+              <i class="ph ph-at" aria-hidden="true"></i>
+            </button>
+          }
+        }
+      }
+      <ng-content select="[composerTools]" />
+      <div class="min-w-0 flex-1 text-xs text-gray-11">
+        <ng-content select="[composerStatus]" />
+      </div>
+      @if (!mobile() && !trigger()) {
+        <button
+          type="button"
+          class="ui-ghost-btn"
+          data-size="sm"
+          [disabled]="busy()"
+          (click)="dismiss()"
+        >
+          Cancelar
+        </button>
+      }
+      <button
+        type="submit"
+        class="ui-primary-btn shrink-0"
+        [attr.data-size]="mobile() ? 'icon' : 'sm'"
+        [disabled]="busy() || disabled()"
+        [attr.aria-label]="action()"
+      >
+        @if (busy()) {
+          <ui-loading [inline]="true" size="sm" />
+        } @else if (mobile()) {
+          <i class="ph-fill ph-paper-plane-right" aria-hidden="true"></i>
+        }
+        @if (!mobile()) {
+          {{ action() }}
+        }
+      </button>
+    </footer>
+  </form>
+</ng-template>

@@ -117,63 +117,48 @@
 
         @if (editingId() === rootPost.$id) {
           <!-- Edição inline da publicação raiz -->
-          <form
-            class="mt-4 flex flex-col gap-3"
-            (submit)="saveEdit($event, rootPost)"
+          <ui-text-composer
+            #composer
+            label="Editar publicação"
+            [subject]="rootPost.title"
+            class="mt-4"
+            action="Salvar alterações"
+            [busy]="savingEdit()"
+            [error]="composerError()"
+            [disabled]="!canSaveEdit(true)"
+            (send)="saveEdit($event, rootPost)"
+            (cancel)="composerError.set(''); cancelEdit()"
           >
-            <div>
-              <label
-                for="edit-post-title"
-                class="mb-1 block text-xs font-medium text-gray-11"
-              >
-                Título da publicação
+            <ng-template let-mobile>
+              <label class="text-xs font-medium text-gray-11">
+                <span [class.sr-only]="mobile">Título da publicação</span>
+                <input
+                  name="editTitle"
+                  type="text"
+                  maxlength="255"
+                  required
+                  [ngModel]="editTitle()"
+                  (ngModelChange)="editTitle.set($event)"
+                  [class]="mobile
+                    ? 'w-full border-b border-gray-6 bg-transparent py-2 text-base text-gray-12 outline-none focus:border-blue-9'
+                    : 'mt-1 w-full border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none focus:ring-2 focus:ring-focus-ring'"
+                />
               </label>
-              <input
-                id="edit-post-title"
-                name="editTitle"
-                type="text"
-                maxlength="255"
-                required
-                [ngModel]="editTitle()"
-                (ngModelChange)="editTitle.set($event)"
-                class="w-full border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none focus:ring-2 focus:ring-focus-ring"
-              />
-            </div>
-
-            @if (isBrowser) {
               <app-rich-text-editor
+                #editor
+                [compact]="mobile"
                 [mentionSearch]="mentions.search()"
                 [content]="editContent()"
-                placeholder="Atualize o conteúdo da publicação..."
+                placeholder="Atualize o conteúdo da publicação…"
                 (contentChange)="editContent.set($event)"
-              ></app-rich-text-editor>
-            }
-
-            <div class="flex items-center justify-between text-xs text-gray-10">
-              <app-forum-length-counter
-                [check]="editPostCheck()"
-              ></app-forum-length-counter>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="ui-ghost-btn"
-                  data-size="sm"
-                  (click)="cancelEdit()"
-                  [disabled]="savingEdit()"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  class="ui-primary-btn"
-                  data-size="sm"
-                  [disabled]="!canSaveEdit(true)"
-                >
-                  Salvar alterações
-                </button>
-              </div>
-            </div>
-          </form>
+              />
+            </ng-template>
+            <app-forum-length-counter
+              composerStatus
+              [compact]="composer.mobile()"
+              [check]="editPostCheck()"
+            />
+          </ui-text-composer>
         } @else {
           <h1 class="mt-4 text-2xl leading-tight text-gray-12 md:text-3xl">
             {{ rootPost.title }}
@@ -277,35 +262,38 @@
         aria-label="Responder à discussão"
       >
         @if (authStore.isAuthenticated()) {
-          <form class="flex flex-col gap-3" (submit)="submitRootReply($event)">
-            <label class="text-sm font-medium text-gray-12">
-              Participar da discussão
-            </label>
-            @if (isBrowser) {
+          <ui-text-composer
+            #replyComposer
+            label="Sobre"
+            [subject]="'“' + rootPost.title + '”'"
+            trigger="Participar da discussão…"
+            [draft]="rootReplyCheck().length > 0"
+            action="Responder"
+            [busy]="submittingRootReply()"
+            [error]="composerError()"
+            [disabled]="!canSubmitRootReply()"
+            (send)="submitRootReply($event)"
+            (cancel)="composerError.set('')"
+          >
+            <ng-template let-mobile>
+              @if (!mobile) {
+                <span class="text-sm font-medium text-gray-12">Participar da discussão</span>
+              }
               <app-rich-text-editor
+                #editor
+                [compact]="mobile"
                 [mentionSearch]="mentions.search()"
                 [content]="rootReplyContent()"
-                placeholder="Escreva sua resposta..."
+                placeholder="Escreva sua resposta…"
                 (contentChange)="rootReplyContent.set($event)"
-              ></app-rich-text-editor>
-            }
-            <div class="flex items-center justify-between text-xs text-gray-10">
-              <app-forum-length-counter
-                [check]="rootReplyCheck()"
-              ></app-forum-length-counter>
-              <button
-                type="submit"
-                class="ui-primary-btn"
-                data-size="sm"
-                [disabled]="!canSubmitRootReply()"
-              >
-                @if (submittingRootReply()) {
-                  <ui-loading [inline]="true" size="sm"></ui-loading>
-                }
-                Responder
-              </button>
-            </div>
-          </form>
+              />
+            </ng-template>
+            <app-forum-length-counter
+              composerStatus
+              [compact]="replyComposer.mobile()"
+              [check]="rootReplyCheck()"
+            />
+          </ui-text-composer>
         } @else {
           <div class="flex flex-wrap items-center justify-between gap-3 py-1">
             <div>
@@ -451,42 +439,33 @@
         </div>
 
         @if (editingId() === comment.$id) {
-          <form
-            class="mt-2 flex flex-col gap-2"
-            (submit)="saveEdit($event, comment)"
+          <ui-text-composer
+            #composer
+            label="Editar resposta"
+            class="mt-2"
+            action="Salvar"
+            [busy]="savingEdit()"
+            [error]="composerError()"
+            [disabled]="!canSaveEdit(false)"
+            (send)="saveEdit($event, comment)"
+            (cancel)="composerError.set(''); cancelEdit()"
           >
-            @if (isBrowser) {
+            <ng-template let-mobile>
               <app-rich-text-editor
+                #editor
+                [compact]="mobile"
                 [mentionSearch]="mentions.search()"
                 [content]="editContent()"
-                placeholder="Edite sua resposta..."
+                placeholder="Edite sua resposta…"
                 (contentChange)="editContent.set($event)"
-              ></app-rich-text-editor>
-            }
-            <div class="flex items-center justify-between text-xs text-gray-10">
-              <app-forum-length-counter
-                [check]="editReplyCheck()"
-              ></app-forum-length-counter>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="ui-ghost-btn"
-                  data-size="sm"
-                  (click)="cancelEdit()"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  class="ui-primary-btn"
-                  data-size="sm"
-                  [disabled]="!canSaveEdit(false)"
-                >
-                  Salvar
-                </button>
-              </div>
-            </div>
-          </form>
+              />
+            </ng-template>
+            <app-forum-length-counter
+              composerStatus
+              [compact]="composer.mobile()"
+              [check]="editReplyCheck()"
+            />
+          </ui-text-composer>
         } @else {
           <div
             class="prose prose-sm mt-1.5 max-w-none text-gray-11 prose-p:my-1 prose-headings:text-gray-12 prose-a:text-blue-11"
@@ -564,42 +543,34 @@
         </div>
 
         @if (replyingToId() === comment.$id) {
-          <form
-            class="mt-3 flex flex-col gap-2"
-            (submit)="submitInlineReply($event, comment)"
+          <ui-text-composer
+            #composer
+            label="Respondendo a"
+            [subject]="comment.author?.gamertag ? '@' + comment.author.gamertag : 'Jogador'"
+            class="mt-2"
+            action="Responder"
+            [busy]="submittingInlineReply()"
+            [error]="composerError()"
+            [disabled]="!canSubmitInlineReply()"
+            (send)="submitInlineReply($event, comment)"
+            (cancel)="composerError.set(''); cancelInlineReply()"
           >
-            @if (isBrowser) {
+            <ng-template let-mobile>
               <app-rich-text-editor
+                #editor
+                [compact]="mobile"
                 [mentionSearch]="mentions.search()"
                 [content]="inlineReplyContent()"
-                placeholder="Escreva sua resposta..."
+                placeholder="Escreva sua resposta…"
                 (contentChange)="inlineReplyContent.set($event)"
-              ></app-rich-text-editor>
-            }
-            <div class="flex items-center justify-between text-xs text-gray-10">
-              <app-forum-length-counter
-                [check]="inlineReplyCheck()"
-              ></app-forum-length-counter>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="ui-ghost-btn"
-                  data-size="sm"
-                  (click)="cancelInlineReply()"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  class="ui-primary-btn"
-                  data-size="sm"
-                  [disabled]="!canSubmitInlineReply()"
-                >
-                  Responder
-                </button>
-              </div>
-            </div>
-          </form>
+              />
+            </ng-template>
+            <app-forum-length-counter
+              composerStatus
+              [compact]="composer.mobile()"
+              [check]="inlineReplyCheck()"
+            />
+          </ui-text-composer>
         }
 
         <!-- Controles e árvore de respostas filhas -->
