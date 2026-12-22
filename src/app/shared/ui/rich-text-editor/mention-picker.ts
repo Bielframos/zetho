@@ -16,7 +16,7 @@ let nextPickerId = 0;
 const INITIAL_RESULTS_TTL = 60_000;
 
 const types = [
-  { key: 'games', label: 'Jogos', placeholder: 'Meu jogo…' },
+  { key: 'games', label: 'Jogos', placeholder: 'Buscar jogo…' },
   { key: 'lists', label: 'Listas', placeholder: 'Minha lista…' },
   {
     key: 'entries',
