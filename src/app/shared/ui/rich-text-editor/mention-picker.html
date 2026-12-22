@@ -1,0 +1,76 @@
+<div hidden>
+  <span #badge class="mention-draft" contenteditable="false">
+    <span aria-hidden="true">&#64;</span>
+    <input
+      #field
+      type="text"
+      autocomplete="off"
+      maxlength="100"
+      role="combobox"
+      aria-autocomplete="list"
+      [attr.aria-controls]="listId"
+      [attr.aria-activedescendant]="results().length ? listId + '-' + selected() : null"
+      [attr.aria-expanded]="opened()"
+      [attr.aria-label]="types[typeIndex()].placeholder"
+      [placeholder]="types[typeIndex()].placeholder"
+      (input)="query.set(field.value); reposition()"
+      (keydown)="onKey($event)"
+      (blur)="close()"
+      class="min-w-0 bg-transparent text-blue-12 outline-none placeholder:text-blue-11"
+    />
+  </span>
+</div>
+<div
+  #panel
+  popover="manual"
+  (mousedown)="$event.preventDefault()"
+  class="fixed inset-auto m-0 w-80 open:flex open:flex-col overflow-hidden max-w-[calc(100vw-1rem)] rounded-lg border border-gray-6 bg-gray-1 text-gray-12 shadow-lg">
+  <div class="flex shrink-0 flex-wrap items-center gap-1 px-2 py-2">
+    @for (type of types; track type.key) {
+    <button
+      type="button"
+      tabindex="-1"
+      [attr.aria-pressed]="typeIndex() === $index"
+      class="rounded-full bg-gray-3 px-2 py-1 text-xs text-gray-11 hover:bg-gray-4 aria-pressed:bg-blue-3 aria-pressed:text-blue-11"
+      (click)="switchType($index)">
+      {{ type.label }}
+    </button>
+    }
+    <kbd class="ml-auto rounded border border-gray-6 px-1 text-xs text-gray-11"
+      >Tab</kbd
+    >
+  </div>
+  <div aria-live="polite" class="text-sm text-gray-11">
+    @if (state() === 'loading') {
+    <div class="px-3 pb-2"><ui-loading [inline]="true" size="sm" /></div>
+    } @else if (state() === 'error') {
+    <p class="px-3 pb-2 text-danger">
+      Não foi possível buscar. Tente novamente.
+    </p>
+    } @else if (state() === 'ready' && !results().length) {
+    <p class="px-3 pb-2">Nenhum resultado.</p>
+    }
+  </div>
+  <div
+    role="listbox"
+    [id]="listId"
+    class="min-h-0 max-h-[min(14rem,35dvh)] overflow-y-auto overscroll-contain">
+    @for (item of results(); track item.href) {
+    <button
+      type="button"
+      tabindex="-1"
+      role="option"
+      [id]="listId + '-' + $index"
+      [attr.aria-selected]="selected() === $index"
+      class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-3 aria-selected:bg-blue-3"
+      (click)="choose(item)">
+      <span class="truncate">{{ item.label }}</span>
+      @if (item.detail) {
+      <span class="max-w-1/2 truncate text-xs text-gray-11"
+        >{{ item.detail }}</span
+      >
+      }
+    </button>
+    }
+  </div>
+</div>

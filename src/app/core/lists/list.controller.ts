@@ -7,9 +7,8 @@ import { AppError, GameRow, ZereiListItemRow, ZereiListRow } from '../../types';
 import { ListService } from '../lists/list.service';
 import { ProfileStore } from '../userProfiles/profile.store';
 
-export type ZereiListItemRowExpanded = Omit<ZereiListItemRow, 'game'> & {
-  game: GameRow;
-};
+import type { ZereiListItemRowExpanded } from './lists.type';
+export type { ZereiListItemRowExpanded } from './lists.type';
 
 type ReorderOp = {
   item: ZereiListItemRow;
@@ -58,7 +57,7 @@ export class ListController {
       });
       if (generation !== this.generation) return;
       this.list.set(list);
-      const rows = items.rows as unknown as ZereiListItemRowExpanded[];
+      const rows = items.rows;
       this.items.set(loadMore ? [...this.items(), ...rows] : rows);
       this.totalItems.set(items.total);
       this.hasMore.set(this.items().length < items.total);
@@ -176,7 +175,7 @@ export class ListController {
       });
 
       if (generation !== this.generation) return;
-      const rows = items.rows as unknown as ZereiListItemRowExpanded[];
+      const rows = items.rows;
 
       if (loadMore) {
         this.items.update((state) => [...state, ...rows]);

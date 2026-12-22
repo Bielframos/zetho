@@ -537,6 +537,41 @@ dialog.ui-sheet.sheet-closing::backdrop { opacity: 0; }
 }
 
 /* Rich text follows semantic content, including editor-generated HTML. */
+/* Forum mentions use the same HTML in Tiptap and in sanitized public content. */
+:is(.forum-mentions, .mention-editor) a:is([href^="/jogo/"], [href^="/listas/"], [href^="/player/"]) {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  line-height: 1.42;
+  padding: 0.1em 0.48em;
+  border-radius: 0.5em;
+  background-color: var(--color-blue-3);
+  color: var(--color-blue-11);
+  font-weight: 500;
+  font-size: 0.94em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &::before {
+    font-family: "Phosphor";
+    font-style: normal;
+    font-weight: normal;
+    content: "\e26e";
+    margin-right: 0.28em;
+    vertical-align: -0.1em;
+    font-size: 1.12em;
+  }
+  &[href*="/listas/"]::before { content: "\e2f2"; }
+  &[href*="/entrada/"]::before { content: "\e758"; }
+  &[href*="/diario/"]::before { content: "\e34e"; }
+  &:is(:hover, :focus-visible, .ProseMirror-selectednode) {
+    color: var(--color-blue-12);
+    background-color: var(--color-blue-4);
+    outline: 1px solid var(--color-blue-8);
+    text-decoration: none;
+  }
+}
+
 .prose {
   --tw-prose-body: var(--color-content-muted);
   --tw-prose-headings: var(--color-content);

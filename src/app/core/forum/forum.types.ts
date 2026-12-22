@@ -24,7 +24,7 @@ export interface ForumPostItem {
   $id: string;
   $createdAt: string;
   $updatedAt?: string;
-  gameId: string;
+  gameId: string | null;
   title: string;
   slug: string;
   content: string;

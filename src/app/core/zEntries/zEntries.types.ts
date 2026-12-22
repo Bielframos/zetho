@@ -41,6 +41,12 @@ export type ProfileEntry = ZEntryRow & {
   game: GameWithEntry;
   groupKey: string;
 };
+export type RecordFilters = {
+  pageSize?: number;
+  offset?: number;
+  q?: string;
+  entryId?: string;
+};
 export type ProfileEntriesPage = { rows: ProfileEntry[]; total: number };
 
 /**

@@ -142,6 +142,7 @@
 
             @if (isBrowser) {
               <app-rich-text-editor
+                [mentionSearch]="mentions.search()"
                 [content]="editContent()"
                 placeholder="Atualize o conteúdo da publicação..."
                 (contentChange)="editContent.set($event)"
@@ -180,6 +181,7 @@
 
           <div
             class="prose prose-sm mt-4 max-w-none text-gray-11 prose-headings:text-gray-12 prose-a:text-blue-11 prose-a:no-underline hover:prose-a:underline"
+            forumLinks
             [innerHTML]="safeHtml(rootPost.content)"
           ></div>
         }
@@ -281,6 +283,7 @@
             </label>
             @if (isBrowser) {
               <app-rich-text-editor
+                [mentionSearch]="mentions.search()"
                 [content]="rootReplyContent()"
                 placeholder="Escreva sua resposta..."
                 (contentChange)="rootReplyContent.set($event)"
@@ -454,6 +457,7 @@
           >
             @if (isBrowser) {
               <app-rich-text-editor
+                [mentionSearch]="mentions.search()"
                 [content]="editContent()"
                 placeholder="Edite sua resposta..."
                 (contentChange)="editContent.set($event)"
@@ -486,6 +490,7 @@
         } @else {
           <div
             class="prose prose-sm mt-1.5 max-w-none text-gray-11 prose-p:my-1 prose-headings:text-gray-12 prose-a:text-blue-11"
+            forumLinks
             [innerHTML]="safeHtml(comment.content)"
           ></div>
         }
@@ -565,6 +570,7 @@
           >
             @if (isBrowser) {
               <app-rich-text-editor
+                [mentionSearch]="mentions.search()"
                 [content]="inlineReplyContent()"
                 placeholder="Escreva sua resposta..."
                 (contentChange)="inlineReplyContent.set($event)"
