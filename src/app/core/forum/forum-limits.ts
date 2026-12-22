@@ -66,6 +66,9 @@ export function checkForumContent(
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (compact() && check().length && check().tooShort) {
+      <span role="status">Mínimo de {{ minimum }} caracteres</span>
+    } @else if (!compact() || nearLimit() || check().tooLong || check().markupTooLong) {
     <span class="flex min-w-0 flex-col">
       <span
         class="tabular-nums"
@@ -84,9 +87,12 @@ export function checkForumContent(
         }
       </span>
     </span>
+    }
   `,
 })
 export class ForumLengthCounter {
+  readonly compact = input(false);
+  readonly minimum = FORUM_MIN_CONTENT_LENGTH;
   readonly check = input.required<ForumContentCheck>();
 
   readonly nearLimit = computed(() => {

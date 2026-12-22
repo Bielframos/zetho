@@ -55,85 +55,81 @@
 
   @if (composerOpen() && authStore.isAuthenticated()) {
     <section
-      class="border-b-8 border-gray-6 px-4 py-4"
+      class="md:border-b-8 border-gray-6 md:px-4 md:py-4"
       aria-label="Criar nova publicação no Fórum"
     >
-      <form class="flex flex-col gap-4" (submit)="submitPost($event)">
-        <h2 class="text-lg font-medium text-gray-12">Nova publicação</h2>
-
-        <ui-combobox
-          label="Jogo relacionado (opcional)"
-          placeholder="Busque pelo nome do jogo..."
-          emptyText="Nenhum jogo encontrado."
-          [minQueryLength]="2"
-          [search]="searchGames"
-          [(selectedOptions)]="selectedPostGames"
-        />
-
-        <div>
-          <label
-            for="forum-post-title"
-            class="mb-1.5 block text-sm font-medium text-gray-12"
-          >
-            Título da discussão
-          </label>
-          <input
-            id="forum-post-title"
-            name="postTitle"
-            type="text"
-            maxlength="255"
-            required
-            placeholder="O que você está jogando esta semana?"
-            [ngModel]="postTitle()"
-            (ngModelChange)="postTitle.set($event)"
-            class="w-full border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none placeholder:text-gray-10 focus:ring-2 focus:ring-focus-ring"
+      <ui-text-composer
+        #composer
+        label="Nova publicação"
+        action="Publicar discussão"
+        [busy]="submittingPost()"
+        [error]="composerError()"
+        [disabled]="!canSubmitPost()"
+        (send)="submitPost($event)"
+        (cancel)="composerError.set(''); closeComposer()"
+      >
+        <ng-template let-mobile>
+          @if (!mobile) {
+            <h2 class="text-lg font-medium text-gray-12">Nova publicação</h2>
+          }
+          <ui-combobox
+            [label]="mobile ? '' : 'Jogo relacionado (opcional)'"
+            [placeholder]="mobile ? 'Jogo relacionado (opcional)' : 'Busque pelo nome do jogo...'"
+            [listLayout]="mobile ? 'inline' : 'floating'"
+            emptyText="Nenhum jogo encontrado."
+            [minQueryLength]="2"
+            [search]="searchGames"
+            [(selectedOptions)]="selectedPostGames"
           />
-          <div class="mt-1 flex justify-between text-xs text-gray-10">
-            <span>Mínimo de 3 caracteres</span>
-            <span>{{ postTitle().trim().length }}/255</span>
+          <div>
+            <label
+              for="forum-post-title"
+              [class.sr-only]="mobile"
+              class="mb-1.5 block text-sm font-medium text-gray-12"
+            >
+              Título da discussão
+            </label>
+            <input
+              id="forum-post-title"
+              data-initial-focus
+              name="postTitle"
+              type="text"
+              maxlength="255"
+              required
+              [placeholder]="mobile ? 'Título da discussão' : 'O que você está jogando esta semana?'"
+              [ngModel]="postTitle()"
+              (ngModelChange)="postTitle.set($event)"
+              [class]="mobile
+                ? 'w-full border-b border-gray-6 bg-transparent py-2 text-base font-medium text-gray-12 outline-none placeholder:text-gray-11 focus:border-blue-9'
+                : 'w-full border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none placeholder:text-gray-10 focus:ring-2 focus:ring-focus-ring'"
+            />
+            @if (!mobile || (postTitle().length && postTitle().trim().length < 3)) {
+              <div class="mt-1 flex justify-between text-xs text-gray-11">
+                <span>Mínimo de 3 caracteres</span>
+                <span>{{ postTitle().trim().length }}/255</span>
+              </div>
+            }
           </div>
-        </div>
-
-        <div>
-          <label class="mb-1.5 block text-sm font-medium text-gray-12">
-            Conteúdo
-          </label>
-          @if (isBrowser) {
+          <div>
+            @if (!mobile) {
+              <span class="mb-1.5 block text-sm font-medium text-gray-12">Conteúdo</span>
+            }
             <app-rich-text-editor
+              #editor
+              [compact]="mobile"
               [mentionSearch]="mentions.search()"
               [content]="postContent()"
-              placeholder="Escreva sua publicação e compartilhe sua visão com a comunidade..."
+              [placeholder]="mobile ? 'Escreva sua publicação…' : 'Escreva sua publicação e compartilhe sua visão com a comunidade...'"
               (contentChange)="onEditorContentChange($event)"
-            ></app-rich-text-editor>
-          }
-          <div class="mt-1 flex justify-end text-right text-xs text-gray-10">
-            <app-forum-length-counter
-              [check]="postContentCheck()"
-            ></app-forum-length-counter>
+            />
           </div>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            class="ui-ghost-btn"
-            (click)="closeComposer()"
-            [disabled]="submittingPost()"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            class="ui-primary-btn"
-            [disabled]="!canSubmitPost()"
-          >
-            @if (submittingPost()) {
-              <ui-loading [inline]="true" size="sm"></ui-loading>
-            }
-            Publicar discussão
-          </button>
-        </div>
-      </form>
+        </ng-template>
+        <app-forum-length-counter
+          composerStatus
+          [compact]="composer.mobile()"
+          [check]="postContentCheck()"
+        />
+      </ui-text-composer>
     </section>
   }
 

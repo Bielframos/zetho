@@ -5,12 +5,11 @@ import {
   effect,
   inject,
   OnDestroy,
-  PLATFORM_ID,
   RESPONSE_INIT,
   signal,
   untracked,
 } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -28,6 +27,7 @@ import {
 } from '../../../../shared/ui/combobox/combobox';
 import { InfiniteScrollDirective } from '../../../../shared/ui/infinite-scroll';
 import { UiLoading } from '../../../../shared/ui/loading';
+import { UiTextComposer } from '../../../../shared/ui/text-composer/text-composer';
 import { RichTextEditorComponent } from '../../../../shared/ui/rich-text-editor/rich-text-editor';
 import { UiSkeleton } from '../../../../shared/ui/skeleton';
 import { RelativeTimePipe } from '../../../../utils/pipes';
@@ -56,6 +56,7 @@ const PAGE_SIZE = 12;
     InfiniteScrollDirective,
     RelativeTimePipe,
     RichTextEditorComponent,
+    UiTextComposer,
     ForumLinks,
     UiCombobox,
     UiLoading,
@@ -66,6 +67,7 @@ const PAGE_SIZE = 12;
 })
 export class ForumFeedPage implements OnDestroy {
   readonly authStore = inject(AuthStore);
+  readonly composerError = signal('');
   readonly mentions = inject(ForumMentions);
   private readonly forumService = inject(ForumService);
   private readonly gameService = inject(GameService);
@@ -87,7 +89,6 @@ export class ForumFeedPage implements OnDestroy {
   );
   private readonly router = inject(Router);
   private readonly runAsSsrTask = createSsrTaskRunner();
-  readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly searchedGamesById = new Map<string, ForumGameSummary>();
   private requestGeneration = 0;
@@ -282,6 +283,7 @@ export class ForumFeedPage implements OnDestroy {
     const title = this.postTitle().trim();
     const content = this.postContent().trim();
 
+    this.composerError.set('');
     this.submittingPost.set(true);
     try {
       const created = await this.forumService.createPost({
@@ -348,6 +350,7 @@ export class ForumFeedPage implements OnDestroy {
         type: 'success',
       });
     } catch (error) {
+      this.composerError.set('Não foi possível publicar a discussão. Tente novamente.');
       this.notification.show({
         message:
           error instanceof Error

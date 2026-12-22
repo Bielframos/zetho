@@ -17,6 +17,7 @@ import { AuthStore } from '../../../../auth/auth.store';
 import { GameStore } from '../../../game.store';
 import { GameController } from '../../../game.controller';
 import { RatingsService, RatingRow } from '../../../../ratings/ratings.service';
+import { UiTextComposer } from '../../../../../shared/ui/text-composer/text-composer';
 import { RichTextEditorComponent } from '../../../../../shared/ui/rich-text-editor/rich-text-editor';
 import { AppStartingRating } from '../../../../../shared/ui/star-rating/star-rating';
 import { UiLoading } from '../../../../../shared/ui/loading';
@@ -33,6 +34,7 @@ import { ReportAction } from '../../../../../shared/app/safety/report-action';
     FormsModule,
     RouterLink,
     RichTextEditorComponent,
+    UiTextComposer,
     AppStartingRating,
     UiLoading,
     UiShareModal,
@@ -45,7 +47,11 @@ import { ReportAction } from '../../../../../shared/app/safety/report-action';
         authStore.isAuthenticated() && !gameController.isUpcomingRelease()
       ) {
         <header class="flex items-center px-4 py-4 border-b border-gray-6">
-          <button class="ui-primary-btn ml-auto" (click)="toggleForm()">
+          <button
+            class="ui-primary-btn ml-auto"
+            [disabled]="submitting() || loadingMine()"
+            (click)="toggleForm()"
+          >
             {{
               showForm()
                 ? 'Voltar para críticas'
@@ -59,99 +65,112 @@ import { ReportAction } from '../../../../../shared/app/safety/report-action';
 
       <!-- Formulário de Crítica (Tiptap + Stars) -->
       @if (showForm()) {
-        <div class="flex flex-col gap-4 p-4">
-          <div class="flex flex-col gap-2">
-            <span class="text-sm text-gray-11"
-              >Sua Nota (0.5 a 5 estrelas):</span
-            >
-            <app-star-rating
-              [value]="editRating()"
-              (ratingChange)="onRatingChange($event)"
-            ></app-star-rating>
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <span class="text-sm text-gray-11"
-              >Título ou Resumo Rápido (máx. 255 caracteres):</span
-            >
-            <input
-              type="text"
-              placeholder="Ex: Obra de arte indiscutível!, Bom mas com bugs..."
-              maxlength="255"
-              class="border-y border-gray-6 bg-transparent px-4 py-2 font-light text-gray-12 outline-none transition-all duration-200 focus:ring-2 focus:ring-focus-ring md:border"
-              [(ngModel)]="editTitle"
-            />
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-gray-11">Sua crítica:</span>
-              @if (editContent().length > 100) {
-                <small class="text-success">
-                  <i class="ph ph-sparkle"></i> Crítica qualificada (+5
-                  Z-Coins!)
-                </small>
+        <ui-text-composer
+          #composer
+          [label]="myRating() ? 'Editar crítica de' : 'Crítica de'"
+          [subject]="gameStore.currentGame()?.name"
+          [action]="myRating() ? 'Salvar crítica' : 'Publicar crítica'"
+          [busy]="submitting()"
+          [disabled]="!editRating()"
+          [error]="reviewError()"
+          (send)="submitReview()"
+          (cancel)="toggleForm()"
+          [class.p-4]="!composer.mobile()"
+        >
+          <ng-template let-mobile>
+            <div class="flex gap-2" [class.flex-col]="!mobile" [class.items-center]="mobile">
+              @if (!mobile) {
+                <span class="text-sm text-gray-11">Sua nota (0,5 a 5 estrelas)</span>
+              }
+              <app-star-rating
+                class="flex"
+                [value]="editRating()"
+                (ratingChange)="onRatingChange($event)"
+              />
+              @if (mobile) {
+                <span class="text-xs tabular-nums text-gray-11">
+                  {{ editRating() ? (editRating() | number: '1.1-1') + ' / 5' : 'Sua nota' }}
+                </span>
               }
             </div>
-            <!-- Componente RichTextEditor encapsulado com Tiptap -->
+            <label class="flex flex-col gap-2">
+              <span class="text-sm text-gray-11" [class.sr-only]="mobile">
+                Título ou resumo rápido (máx. 255 caracteres)
+              </span>
+              <input
+                name="title"
+                type="text"
+                [placeholder]="mobile ? 'Título (opcional)' : 'Ex: Obra de arte indiscutível!, Bom mas com bugs...'"
+                maxlength="255"
+                [class]="mobile
+                  ? 'border-b border-gray-6 bg-transparent py-2 text-base font-medium text-gray-12 outline-none placeholder:text-gray-11 focus:border-blue-9'
+                  : 'border border-gray-6 bg-transparent px-4 py-2 font-light text-gray-12 outline-none focus:ring-2 focus:ring-focus-ring'"
+                [(ngModel)]="editTitle"
+              />
+            </label>
+            @if (!mobile) {
+              <div class="flex justify-between items-center">
+                <span class="text-sm text-gray-11">Sua crítica</span>
+                @if (editContent().length > 100) {
+                  <small class="text-success">
+                    <i class="ph ph-sparkle"></i> Crítica qualificada (+5 Z-Coins!)
+                  </small>
+                }
+              </div>
+            }
             <app-rich-text-editor
+              #editor
+              [compact]="mobile"
               [content]="editContent()"
               (contentChange)="onContentChange($event)"
-              placeholder="Escreva sua análise. Dá para usar negrito, itálico, listas, citações e títulos."
-            ></app-rich-text-editor>
-          </div>
-
-          <label
-            class="flex cursor-pointer items-start gap-3 text-sm text-gray-12"
-          >
-            <input
-              type="checkbox"
-              class="mt-0.5 h-4 w-4 shrink-0 accent-blue-9 focus:ring-2 focus:ring-focus-ring"
-              [checked]="editSpoiler()"
-              (change)="editSpoiler.set($any($event.target).checked)"
+              [placeholder]="mobile ? 'Escreva sua crítica…' : 'Escreva sua análise. Dá para usar negrito, itálico, listas, citações e títulos.'"
             />
-            <span class="flex flex-col gap-0.5">
-              <span>Contém spoilers</span>
-              <span class="text-xs text-gray-11">
-                O título e o texto ficam ocultos até cada pessoa escolher ver.
-              </span>
-            </span>
-          </label>
-
-          <div class="flex justify-between items-center">
-            <div>
-              @if (myRating()) {
-                <button
-                  class="ui-destructive-btn px-4 py-1"
-                  [disabled]="submitting()"
-                  (click)="deleteReview()"
-                >
-                  Excluir crítica
-                </button>
+            @if (!mobile) {
+              @if (reviewError()) {
+                <p role="alert" class="text-sm text-danger">{{ reviewError() }}</p>
               }
-            </div>
-            <div class="flex gap-2">
-              <button
-                class="ui-secondary-btn px-4 py-1"
-                [disabled]="submitting()"
-                (click)="toggleForm()"
-              >
-                Cancelar
+              <label class="flex cursor-pointer items-start gap-3 text-sm text-gray-12">
+                <input
+                  type="checkbox"
+                  class="mt-0.5 h-4 w-4 shrink-0 accent-blue-9 focus:ring-2 focus:ring-focus-ring"
+                  [checked]="editSpoiler()"
+                  (change)="editSpoiler.set($any($event.target).checked)"
+                />
+                <span class="flex flex-col gap-0.5">
+                  Contém spoilers
+                  <span class="text-xs text-gray-11">
+                    O título e o texto ficam ocultos até cada pessoa escolher ver.
+                  </span>
+                </span>
+              </label>
+            }
+          </ng-template>
+          <ng-container composerTools>
+            @if (composer.mobile()) {
+              <button type="button"
+                class="ui-ghost-btn h-11 rounded-lg px-2 text-sm aria-pressed:bg-blue-3 aria-pressed:text-blue-11"
+                [attr.aria-pressed]="editSpoiler()" [disabled]="submitting()"
+                (mousedown)="$event.preventDefault()" (click)="toggleSpoiler()">
+                <i class="ph" [class.ph-eye-slash]="!editSpoiler()" [class.ph-check]="editSpoiler()" aria-hidden="true"></i>
+                Spoiler
               </button>
-              <button
-                class="ui-primary-btn px-4 py-1"
-                [disabled]="submitting() || editRating() === 0"
-                (click)="submitReview()"
-              >
-                @if (submitting()) {
-                  <ui-loading [inline]="true" size="sm"></ui-loading>
+            }
+            @if (myRating()) {
+              <button type="button"
+                [class]="composer.mobile() ? 'ui-ghost-btn size-11 rounded-lg text-danger' : 'ui-destructive-btn'"
+                [attr.data-size]="composer.mobile() ? 'icon' : 'sm'"
+                aria-label="Excluir crítica" [disabled]="submitting()" (click)="deleteReview()">
+                @if (composer.mobile()) {
+                  <i class="ph ph-trash" aria-hidden="true"></i>
+                } @else {
+                  Excluir crítica
                 }
-                Publicar Crítica
               </button>
-            </div>
-          </div>
-        </div>
-      } @else {
+            }
+          </ng-container>
+        </ui-text-composer>
+      }
+      @if (!showForm() || reviewComposer()?.mobile()) {
         <!-- Feed de Avaliações -->
         <div class="flex flex-col gap-6 divide-y divide-gray-6">
           @if (loading() && ratings().length === 0 && !myRating()) {
@@ -401,6 +420,10 @@ export class UiGameReviews implements OnInit {
   loading = signal(false);
   submitting = signal(false);
   showForm = signal(false);
+  readonly reviewComposer = viewChild(UiTextComposer);
+  readonly reviewError = signal('');
+  readonly loadingMine = signal(false);
+  private generation = 0;
 
   // Campos de edição
   editRating = signal<number>(0);
@@ -409,12 +432,18 @@ export class UiGameReviews implements OnInit {
   editSpoiler = signal(false);
 
   constructor() {
+    // Uma atualização da média recria o objeto do jogo, mas mantém a edição em curso.
+    const gameId = computed(() => this.gameStore.currentGame()?.$id);
+    const viewer = computed(() =>
+      this.authStore.isAuthenticated() ? this.authStore.profile()?.$id : null,
+    );
     effect(() => {
-      const gameId = this.gameStore.currentGame()?.$id;
-      if (!gameId) return;
+      const id = gameId();
+      viewer();
 
       untracked(() => {
         this.resetState();
+        if (!id) return;
         void this.loadPage();
         void this.loadMyRating();
       });
@@ -426,6 +455,11 @@ export class UiGameReviews implements OnInit {
   }
 
   resetState() {
+    this.generation++;
+    this.loading.set(false);
+    this.loadingMine.set(false);
+    this.submitting.set(false);
+    this.reviewError.set('');
     this.ratings.set([]);
     this.myRating.set(null);
     this.page.set(1);
@@ -445,6 +479,7 @@ export class UiGameReviews implements OnInit {
     const game = this.gameStore.currentGame();
     if (!game) return;
 
+    const generation = this.generation;
     this.loading.set(true);
     try {
       const res = await this.ratingsService.getRatings(
@@ -452,6 +487,7 @@ export class UiGameReviews implements OnInit {
         this.page(),
         8,
       );
+      if (generation !== this.generation) return;
       // Filtrar minha própria avaliação da listagem geral
       const otherReviews = res.items.filter(
         (r) => r.ownerFingerprint !== this.myRating()?.ownerFingerprint,
@@ -461,7 +497,7 @@ export class UiGameReviews implements OnInit {
     } catch (err) {
       console.error('Erro ao buscar avaliações:', err);
     } finally {
-      this.loading.set(false);
+      if (generation === this.generation) this.loading.set(false);
     }
   }
 
@@ -469,8 +505,11 @@ export class UiGameReviews implements OnInit {
     const game = this.gameStore.currentGame();
     if (!game || !this.authStore.isAuthenticated()) return;
 
+    const generation = this.generation;
+    this.loadingMine.set(true);
     try {
       const mine = await this.ratingsService.getMyRating(game.$id);
+      if (generation !== this.generation) return;
       this.myRating.set(mine);
 
       // Remover minha avaliação do feed principal se ela já estiver lá
@@ -479,10 +518,17 @@ export class UiGameReviews implements OnInit {
       }
     } catch (err) {
       console.error('Erro ao buscar minha avaliação:', err);
+    } finally {
+      if (generation === this.generation) this.loadingMine.set(false);
     }
   }
 
+  toggleSpoiler() {
+    this.editSpoiler.update((value) => !value);
+  }
+
   toggleForm() {
+    this.reviewError.set('');
     this.showForm.update((val) => !val);
     if (this.showForm()) {
       const mine = this.myRating();
@@ -515,8 +561,10 @@ export class UiGameReviews implements OnInit {
 
   async submitReview() {
     const game = this.gameStore.currentGame();
-    if (!game) return;
+    if (!game || this.submitting() || !this.editRating()) return;
 
+    this.reviewError.set('');
+    const generation = this.generation;
     this.submitting.set(true);
     try {
       const updated = await this.ratingsService.upsertRating(game.$id, {
@@ -526,6 +574,7 @@ export class UiGameReviews implements OnInit {
         containsSpoilers: this.editSpoiler(),
       });
 
+      if (generation !== this.generation) return;
       // Se o usuário escreveu uma review qualificada pela primeira vez, atualizar o saldo local de moedas visualmente
       const wasNew = !this.myRating();
       if (wasNew) {
@@ -541,13 +590,16 @@ export class UiGameReviews implements OnInit {
       // Recarregar feed para sincronizar
       this.ratings.set([]);
       this.page.set(1);
-      await this.loadPage();
-      await this.loadMyRating();
-      await this.gameController.refreshGameRating();
+      await Promise.all([this.loadPage(), this.loadMyRating()]);
+      if (generation === this.generation) {
+        await this.gameController.refreshGameRating();
+      }
     } catch (err) {
+      if (generation !== this.generation) return;
+      this.reviewError.set('Não foi possível salvar a crítica. Tente novamente.');
       console.error('Erro ao salvar crítica:', err);
     } finally {
-      this.submitting.set(false);
+      if (generation === this.generation) this.submitting.set(false);
     }
   }
 
@@ -557,9 +609,11 @@ export class UiGameReviews implements OnInit {
 
     if (!confirm('Deseja realmente excluir sua crítica?')) return;
 
+    const generation = this.generation;
     this.submitting.set(true);
     try {
       await this.ratingsService.deleteRating(game.$id);
+      if (generation !== this.generation) return;
       this.myRating.set(null);
       this.showForm.set(false);
       this.clearEditFields();
@@ -568,11 +622,15 @@ export class UiGameReviews implements OnInit {
       this.ratings.set([]);
       this.page.set(1);
       await this.loadPage();
-      await this.gameController.refreshGameRating();
+      if (generation === this.generation) {
+        await this.gameController.refreshGameRating();
+      }
     } catch (err) {
+      if (generation !== this.generation) return;
+      this.reviewError.set('Não foi possível excluir a crítica. Tente novamente.');
       console.error('Erro ao excluir crítica:', err);
     } finally {
-      this.submitting.set(false);
+      if (generation === this.generation) this.submitting.set(false);
     }
   }
 

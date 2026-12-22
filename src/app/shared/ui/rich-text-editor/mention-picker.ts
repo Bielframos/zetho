@@ -88,6 +88,7 @@ export class MentionPicker {
       window.addEventListener('scroll', update, { ...options, capture: true });
       window.addEventListener('resize', update, options);
       window.visualViewport?.addEventListener('resize', update, options);
+      window.visualViewport?.addEventListener('scroll', update, options);
       cleanup(() => controller.abort());
     });
 
