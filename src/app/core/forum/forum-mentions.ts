@@ -2,9 +2,12 @@ import { computed, inject, Injectable } from '@angular/core';
 import type { MentionSearch } from '../../shared/ui/rich-text-editor/mention-picker';
 import type { ZereiListRow } from '../lists/lists.type';
 import { AuthStore } from '../auth/auth.store';
+import { GameService } from '../games/games.service';
 import { ListService } from '../lists/list.service';
 import { STATUS_LABELS } from '../zEntries/entry-log/entry-log.types';
 import { ZEntryService } from '../zEntries/zEntries.service';
+
+const INITIAL_SUGGESTIONS = 5;
 
 export function publicList(list: ZereiListRow) {
   return (
@@ -15,16 +18,35 @@ export function publicList(list: ZereiListRow) {
 @Injectable({ providedIn: 'root' })
 export class ForumMentions {
   private readonly auth = inject(AuthStore);
+  private readonly games = inject(GameService);
   private readonly lists = inject(ListService);
   private readonly entries = inject(ZEntryService);
 
+  private async gameSuggestions(owner: string, q: string) {
+    if (q) {
+      const page = await this.games.searchGame(q, { pageSize: 24 });
+      return page.rows;
+    }
+
+    const page = await this.entries.getUserEntries(owner, 'library', {
+      q,
+      pageSize: INITIAL_SUGGESTIONS,
+    });
+    return page.rows
+      .filter(
+        (row) => row.ownerFingerprint === owner && row.status !== 'wishlist',
+      )
+      .map((row) => row.game);
+  }
+
   readonly search = computed<MentionSearch>(() => {
     const profile = this.auth.profile();
-    return async (type, q) => {
+    return async (type, query) => {
       if (!profile?.fingerprint || !profile.gamertag) return [];
+      const q = query.trim();
       const owner = profile.fingerprint;
       const prefix = '/player/' + encodeURIComponent(profile.gamertag);
-      const pageSize = q ? 8 : 5;
+      const pageSize = q ? 8 : INITIAL_SUGGESTIONS;
       if (type === 'lists') {
         const page = await this.lists.getLists({
           userFingerprint: owner,
@@ -59,21 +81,21 @@ export class ForumMentions {
             STATUS_LABELS[row.status],
         }));
       }
-      const page = await this.entries.getUserEntries(
-        owner,
-        type === 'games' ? 'library' : 'all',
-        { q, pageSize },
-      );
-      const owned = page.rows.filter((row) => row.ownerFingerprint === owner);
       if (type === 'games') {
-        return owned
-          .filter((row) => row.status !== 'wishlist' && row.game.slug)
-          .map(({ game }) => ({
+        const games = await this.gameSuggestions(owner, q);
+        return games
+          .filter((game) => game.slug)
+          .map((game) => ({
             label: game.name,
             href: '/jogo/' + encodeURIComponent(game.slug),
             detail: game.releaseYear ? String(game.releaseYear) : undefined,
           }));
       }
+      const page = await this.entries.getUserEntries(owner, 'all', {
+        q,
+        pageSize,
+      });
+      const owned = page.rows.filter((row) => row.ownerFingerprint === owner);
       return owned.map((row) => ({
         label: 'Biblioteca · ' + row.game.name,
         href: prefix + '/entrada/' + encodeURIComponent(row.$id),

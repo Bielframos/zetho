@@ -17,7 +17,54 @@ import { ForumPostPage } from './pages/forum-post/forum-post';
 import { ForumPostDetailResponse, ForumPostsPageResponse } from './forum.types';
 
 describe('ForumMentions', () => {
-  it('restricts suggestions to personal games and published lists of the current profile', async () => {
+  it('searches the catalog for game aliases beyond the first eight results', async () => {
+    const gta = {
+      name: 'Grand Theft Auto VI',
+      slug: 'grand-theft-auto-vi',
+      releaseYear: '2026',
+    };
+    const gow = { name: 'God of War', slug: 'god-of-war', releaseYear: '2018' };
+    const matches = Array.from({ length: 15 }, (_, i) => ({
+      name: 'Gears of War ' + i,
+      slug: 'gears-of-war-' + i,
+    }));
+    const searchGame = jasmine
+      .createSpy()
+      .and.callFake(async (q: string, { pageSize }: { pageSize: number }) => ({
+        rows: (q === 'GTA VI'
+          ? [gta, { name: 'Sem link', slug: '' }]
+          : [...matches, gow]
+        ).slice(0, pageSize),
+      }));
+    const getUserEntries = jasmine.createSpy();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AuthStore,
+          useValue: { profile: () => ({ gamertag: 'Ana', fingerprint: 'a' }) },
+        },
+        { provide: GameService, useValue: { searchGame } },
+        { provide: ListService, useValue: {} },
+        { provide: ZEntryService, useValue: { getUserEntries } },
+      ],
+    });
+    const search = TestBed.inject(ForumMentions).search();
+    expect(await search('games', ' GTA VI ')).toEqual([
+      { label: gta.name, href: '/jogo/grand-theft-auto-vi', detail: '2026' },
+    ]);
+    expect((await search('games', 'GOW'))[15]).toEqual({
+      label: gow.name,
+      href: '/jogo/god-of-war',
+      detail: '2018',
+    });
+    expect(searchGame.calls.allArgs().map(([q]) => q)).toEqual([
+      'GTA VI',
+      'GOW',
+    ]);
+    expect(getUserEntries).not.toHaveBeenCalled();
+  });
+
+  it('keeps initial games and published lists scoped to the current profile', async () => {
     const profile = signal<{ gamertag: string; fingerprint: string } | null>({
       gamertag: 'Ana', fingerprint: 'a',
     });
@@ -30,12 +77,14 @@ describe('ForumMentions', () => {
       ownerFingerprint: 'a', status: 'playing', game: { slug: 'hades', name: 'Hades' },
     };
     const getDiary = jasmine.createSpy().and.resolveTo({ rows: [] });
+    const searchGame = jasmine.createSpy();
     const getUserEntries = jasmine.createSpy().and.resolveTo({ rows: [
       entry, { ...entry, ownerFingerprint: 'b' }, { ...entry, status: 'wishlist' },
     ] });
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthStore, useValue: { profile } },
+        { provide: GameService, useValue: { searchGame } },
         { provide: ListService, useValue: { getLists } },
         { provide: ZEntryService, useValue: { getUserEntries, getDiary } },
       ],
@@ -46,10 +95,8 @@ describe('ForumMentions', () => {
     expect(getLists).toHaveBeenCalledWith(jasmine.objectContaining({
       userFingerprint: 'a', onlyPublicOnes: true, titleQuery: 'RPG',
     }));
-    expect((await mentions.search()('games', 'Hades')).map((item) => item.href))
+    expect((await mentions.search()('games', '')).map((item) => item.href))
       .toEqual(['/jogo/hades']);
-    expect(getUserEntries).toHaveBeenCalledWith('a', 'library', { pageSize: 8, q: 'Hades' });
-    await mentions.search()('games', '');
     await mentions.search()('entries', '');
     await mentions.search()('lists', '');
     await mentions.search()('diary', '');
@@ -61,6 +108,7 @@ describe('ForumMentions', () => {
     }));
     profile.set(null);
     expect(await mentions.search()('games', 'Hades')).toEqual([]);
+    expect(searchGame).not.toHaveBeenCalled();
   });
 });
 
