@@ -13,6 +13,7 @@ import {
   output,
   signal,
   SimpleChanges,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -25,6 +26,7 @@ import { AuthStore } from '../../../auth/auth.store';
 import { appwrite } from '../../../../shared/infra/appwrite/appwrite.client';
 import { NotificationStore } from '../../../system/notifications/notification.store';
 import { RelativeTimePipe } from '../../../../utils/pipes';
+import { UiTextComposer } from '../../../../shared/ui/text-composer/text-composer';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { ReportAction } from '../../../../shared/app/safety/report-action';
 import {
@@ -48,6 +50,7 @@ import {
     RouterLink,
     RelativeTimePipe,
     UiLoading,
+    UiTextComposer,
     ReportAction,
   ],
   template: `
@@ -115,33 +118,34 @@ import {
         </div>
       }
 
-      <form class="border-b border-gray-6 p-4" (submit)="submitComment($event)">
-        <textarea
-          name="entryComment"
-          [(ngModel)]="newComment"
-          maxlength="350"
-          class="min-h-20 max-h-40 w-full rounded-lg border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none placeholder:text-gray-10 focus:ring-2 focus:ring-focus-ring"
-          [placeholder]="
-            isCommentMode()
-              ? 'Escreva uma resposta…'
-              : 'Comente sobre este registro…'
-          "
-        ></textarea>
-        <div class="mt-2 flex items-center justify-between gap-3">
-          <span class="text-xs text-gray-10">{{ newComment.length }}/350</span>
-          <button
-            type="submit"
-            class="ui-primary-btn"
-            data-size="sm"
-            [disabled]="submitting() || !newComment.trim()"
-          >
-            @if (submitting()) {
-              <ui-loading [inline]="true" size="sm" />
-            }
-            {{ isCommentMode() ? 'Responder' : 'Comentar' }}
-          </button>
-        </div>
-      </form>
+      <ui-text-composer
+        #commentComposer
+        class="border-b border-gray-6 p-4"
+        [label]="isCommentMode() ? 'Respondendo a' : 'Comentando em'"
+        [subject]="isCommentMode() ? item().userProfile?.gamertag : item().game?.name"
+        [trigger]="isCommentMode() ? 'Escreva uma resposta…' : 'Comente sobre este registro…'"
+        [draft]="!!newComment.trim()"
+        [action]="isCommentMode() ? 'Responder' : 'Comentar'"
+        [busy]="submitting()"
+        [disabled]="!newComment.trim()"
+        [error]="composerError()"
+        (send)="submitComment($event)"
+        (cancel)="composerError.set('')"
+      >
+        <ng-template let-mobile>
+          <textarea
+            name="entryComment"
+            [(ngModel)]="newComment"
+            maxlength="350"
+            [class]="mobile
+              ? 'w-full resize-none bg-transparent text-base outline-none placeholder:text-gray-11'
+              : 'min-h-20 max-h-40 w-full rounded-lg border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none placeholder:text-gray-10 focus:ring-2 focus:ring-focus-ring'"
+            [placeholder]="commentComposer.trigger()"
+            [attr.aria-label]="commentComposer.trigger()"
+          ></textarea>
+        </ng-template>
+        <span composerStatus class="tabular-nums">{{ newComment.length }}/350</span>
+      </ui-text-composer>
 
       <div class="flex-1 overflow-y-auto discreet-scrollbar">
         @if (isCommentMode()) {
@@ -330,33 +334,34 @@ import {
             />
           </div>
           @if (replyingTo() === comment.$id) {
-            <form class="mt-3" (submit)="submitReply($event, comment)">
-              <textarea
-                name="reply-{{ comment.$id }}"
-                [(ngModel)]="replyContent"
-                maxlength="350"
-                class="min-h-16 w-full rounded-lg border border-gray-6 bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-focus-ring"
-                placeholder="Escreva uma resposta…"
-              ></textarea>
-              <div class="mt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  class="ui-ghost-btn"
-                  data-size="sm"
-                  (click)="cancelReply()"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  class="ui-primary-btn"
-                  data-size="sm"
-                  [disabled]="submitting() || !replyContent.trim()"
-                >
-                  Responder
-                </button>
-              </div>
-            </form>
+            <ui-text-composer
+              #replyComposer
+              class="mt-3"
+              label="Respondendo a"
+              [subject]="comment.userProfile?.gamertag || 'Jogador'"
+              action="Responder"
+              [busy]="submitting()"
+              [disabled]="!replyContent.trim()"
+              [error]="composerError()"
+              (send)="submitReply($event, comment)"
+              (cancel)="composerError.set(''); cancelReply()"
+            >
+              <ng-template let-mobile>
+                <textarea
+                  name="reply-{{ comment.$id }}"
+                  [(ngModel)]="replyContent"
+                  maxlength="350"
+                  [class]="mobile
+                    ? 'w-full resize-none bg-transparent text-base outline-none placeholder:text-gray-11'
+                    : 'min-h-16 w-full rounded-lg border border-gray-6 bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-focus-ring'"
+                  placeholder="Escreva uma resposta…"
+                  aria-label="Escreva uma resposta"
+                ></textarea>
+              </ng-template>
+              <span composerStatus class="tabular-nums" [hidden]="!replyComposer.mobile()">
+                {{ replyContent.length }}/350
+              </span>
+            </ui-text-composer>
           }
         </div>
       </div>
@@ -364,6 +369,7 @@ import {
   `,
 })
 export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
+  private readonly commentComposer = viewChild<UiTextComposer>('commentComposer');
   private service = inject(DashboardService);
   private commentService = inject(CommentService);
   private authStore = inject(AuthStore);
@@ -385,6 +391,7 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
   submitting = signal(false);
   deletingIds = signal<Set<string>>(new Set());
   replyingTo = signal<string | null>(null);
+  readonly composerError = signal('');
   newComment = '';
   replyContent = '';
 
@@ -420,6 +427,8 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
     this.submitting.set(false);
     this.deletingIds.set(new Set());
     this.replyingTo.set(null);
+    this.commentComposer()?.close();
+    this.composerError.set('');
     this.newComment = '';
     this.replyContent = '';
     this.commentThreadLoading.set(false);
@@ -476,6 +485,7 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
     const parent = this.commentThread()?.parent;
     const parentId = parent?.$id ?? feedItem.parentComment?.$id ?? feedItem.$id;
 
+    this.composerError.set('');
     this.submitting.set(true);
     try {
       const created = await this.commentService.createComment({
@@ -504,9 +514,13 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
         });
       }
       this.newComment = '';
+      this.commentComposer()?.close();
       this.countChanged.emit(1);
     } catch (error) {
-      if (this.requestGeneration === requestGeneration) this.showError(error);
+      if (this.requestGeneration === requestGeneration) {
+        this.composerError.set('Não foi possível enviar. Tente novamente.');
+        this.showError(error);
+      }
     } finally {
       if (this.requestGeneration === requestGeneration)
         this.submitting.set(false);
@@ -570,6 +584,7 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
       return;
     }
 
+    this.composerError.set('');
     this.submitting.set(true);
     try {
       const comment = await this.service.createEntryComment(
@@ -579,9 +594,13 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
       if (this.requestGeneration !== requestGeneration) return;
       this.pages.prependRoot(comment);
       this.newComment = '';
+      this.commentComposer()?.close();
       this.countChanged.emit(1);
     } catch (error) {
-      if (this.requestGeneration === requestGeneration) this.showError(error);
+      if (this.requestGeneration === requestGeneration) {
+        this.composerError.set('Não foi possível enviar. Tente novamente.');
+        this.showError(error);
+      }
     } finally {
       if (this.requestGeneration === requestGeneration)
         this.submitting.set(false);
@@ -603,6 +622,7 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
     const content = this.replyContent.trim();
     if (!content || this.submitting()) return;
     const requestGeneration = this.requestGeneration;
+    this.composerError.set('');
     this.submitting.set(true);
     try {
       const comment = await this.service.createEntryComment(
@@ -615,7 +635,10 @@ export class EntryCommentsDrawer implements OnInit, OnChanges, OnDestroy {
       this.cancelReply();
       this.countChanged.emit(1);
     } catch (error) {
-      if (this.requestGeneration === requestGeneration) this.showError(error);
+      if (this.requestGeneration === requestGeneration) {
+        this.composerError.set('Não foi possível enviar. Tente novamente.');
+        this.showError(error);
+      }
     } finally {
       if (this.requestGeneration === requestGeneration)
         this.submitting.set(false);

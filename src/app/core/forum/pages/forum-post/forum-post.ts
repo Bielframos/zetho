@@ -11,6 +11,7 @@ import {
   SecurityContext,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import {
   CommonModule,
@@ -28,6 +29,7 @@ import { NotificationStore } from '../../../system/notifications/notification.st
 import { SeoService } from '../../../system/seo/seo.service';
 import { ZCoinsService } from '../../../zCoins/zcoins.service';
 import { UiLoading } from '../../../../shared/ui/loading';
+import { UiTextComposer } from '../../../../shared/ui/text-composer/text-composer';
 import { RichTextEditorComponent } from '../../../../shared/ui/rich-text-editor/rich-text-editor';
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
@@ -68,6 +70,7 @@ export interface NestedReplyBucket {
     RouterLink,
     RelativeTimePipe,
     RichTextEditorComponent,
+    UiTextComposer,
     ForumLinks,
     UiLoading,
     ForumLengthCounter,
@@ -77,6 +80,7 @@ export interface NestedReplyBucket {
 })
 export class ForumPostPage implements OnDestroy {
   readonly authStore = inject(AuthStore);
+  readonly composerError = signal('');
   readonly mentions = inject(ForumMentions);
   private readonly forumService = inject(ForumService);
   private readonly notification = inject(NotificationStore);
@@ -109,6 +113,7 @@ export class ForumPostPage implements OnDestroy {
 
   readonly nestedReplies = signal<Record<string, NestedReplyBucket>>({});
 
+  private readonly replyComposer = viewChild<UiTextComposer>('replyComposer');
   readonly rootReplyContent = signal('');
   readonly submittingRootReply = signal(false);
 
@@ -357,6 +362,7 @@ export class ForumPostPage implements OnDestroy {
     const content = this.rootReplyContent().trim();
     if (!post || !this.canSubmitRootReply() || !content) return;
 
+    this.composerError.set('');
     this.submittingRootReply.set(true);
     try {
       const created = await this.forumService.createReply({
@@ -382,11 +388,13 @@ export class ForumPostPage implements OnDestroy {
           : null,
       );
       this.rootReplyContent.set('');
+      this.replyComposer()?.close();
       this.notification.show({
         message: 'Resposta publicada!',
         type: 'success',
       });
     } catch (error) {
+      this.composerError.set('Não foi possível publicar a resposta. Tente novamente.');
       this.notification.show({
         message:
           error instanceof Error
@@ -416,6 +424,7 @@ export class ForumPostPage implements OnDestroy {
     const content = this.inlineReplyContent().trim();
     if (!post || !this.canSubmitInlineReply() || !content) return;
 
+    this.composerError.set('');
     this.submittingInlineReply.set(true);
     try {
       const created = await this.forumService.createReply({
@@ -463,6 +472,7 @@ export class ForumPostPage implements OnDestroy {
         type: 'success',
       });
     } catch (error) {
+      this.composerError.set('Não foi possível publicar a resposta. Tente novamente.');
       this.notification.show({
         message:
           error instanceof Error
@@ -515,6 +525,7 @@ export class ForumPostPage implements OnDestroy {
       payload.title = this.editTitle().trim();
     }
 
+    this.composerError.set('');
     this.savingEdit.set(true);
     try {
       const updated = await this.forumService.updateComment(item.$id, payload);
@@ -558,6 +569,7 @@ export class ForumPostPage implements OnDestroy {
         type: 'success',
       });
     } catch (error) {
+      this.composerError.set('Não foi possível salvar as alterações. Tente novamente.');
       this.notification.show({
         message:
           error instanceof Error

@@ -4,6 +4,12 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.42.3] - 2026-12-22
+
+### Melhorias
+
+- Editor flutuante no celular para o fórum, as críticas e os comentários do feed.
+
 ## [1.42.2] - 2026-12-22
 
 ### Melhorias

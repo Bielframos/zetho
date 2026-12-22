@@ -11,6 +11,7 @@ import {
   SimpleChanges,
   ViewEncapsulation,
   viewChild,
+  signal,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -86,6 +87,50 @@ import { TiptapEditorDirective } from 'ngx-tiptap';
       max-height: 400px;
       overflow-y: auto;
       outline: none;
+    }
+
+    .tiptap-compact {
+      border: 0;
+      background: transparent;
+      overflow: visible;
+    }
+
+    .tiptap-compact .tiptap-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior: contain;
+      padding: 0;
+      background: var(--color-gray-2);
+    }
+
+    .tiptap-compact .tiptap-toolbar button {
+      flex: 0 0 40px;
+      height: 44px;
+    }
+
+    .tiptap-compact .tiptap-placeholder {
+      inset: 4px 0 auto;
+      color: var(--color-gray-11);
+    }
+
+    .tiptap-compact .tiptap-content,
+    .tiptap-compact .tiptap-content .ProseMirror {
+      min-height: 44px;
+      max-height: none;
+      padding: 0;
+      overflow: visible;
+      font-size: 16px;
+    }
+
+    .tiptap-compact .tiptap-content {
+      padding-top: 4px;
+    }
+
+    .tiptap-compact .tiptap-content p:last-child {
+      margin-bottom: 0;
     }
 
     /* Estilização interna do Tiptap */
@@ -179,6 +224,14 @@ import { TiptapEditorDirective } from 'ngx-tiptap';
 export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
+  @Input() compact = false;
+  readonly formatting = signal(false);
+
+  toggleFormatting() {
+    this.formatting.update((open) => !open);
+    this.editor?.view.focus();
+  }
+
   @Input() mentionSearch?: MentionSearch;
   readonly picker = viewChild(MentionPicker);
   @Input() content: string = '';
@@ -233,7 +286,7 @@ export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
       const newVal = changes['content'].currentValue || '';
       if (this.editor.getHTML() !== newVal) {
         this.picker()?.close();
-        this.editor.commands.setContent(newVal);
+        this.editor.commands.setContent(newVal, { emitUpdate: false });
       }
     }
   }

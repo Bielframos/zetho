@@ -1,12 +1,13 @@
-<div class="tiptap-editor-container" *ngIf="editor">
+<div class="tiptap-editor-container" [class.tiptap-compact]="compact" *ngIf="editor">
   @if (mentionSearch) {
     <ui-mention-picker
       [search]="mentionSearch"
       [editor]="editor"
     />
   }
-  <div class="tiptap-toolbar">
-    @if (mentionSearch) {
+  @if (!compact || formatting()) {
+  <div class="tiptap-toolbar" (mousedown)="$event.preventDefault()">
+    @if (mentionSearch && !compact) {
       <button
         type="button"
         title="Inserir menção (@)"
@@ -112,6 +113,8 @@
       <i class="ph ph-arrow-clockwise"></i>
     </button>
   </div>
+
+  }
 
   <div class="relative">
     @if (placeholder && editor.isEmpty && !picker()?.opened()) {

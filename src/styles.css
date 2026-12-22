@@ -511,6 +511,20 @@
   }
 }
 
+html:has(ui-text-composer dialog[open]) {
+  overflow: hidden;
+}
+
+ui-text-composer dialog textarea {
+  field-sizing: content;
+  min-height: 3rem;
+  flex: 1 0 auto;
+}
+
+ui-text-composer dialog input {
+  font-size: 16px;
+}
+
 /* Shared native-dialog sheet transitions. Native modal state remains until exit ends. */
 dialog.ui-sheet {
   transform: translateX(0);

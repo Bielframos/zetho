@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+footer {
+  margin-top: 0.75rem;
+}
+
+dialog {
+  --space: max(8px, env(safe-area-inset-bottom, 0px) - var(--keyboard));
+  position: fixed;
+  inset: auto 0 calc(var(--keyboard) + var(--space));
+  margin: 0 auto;
+  padding: 0;
+  width: min(36rem, 100% - 1.25rem);
+  max-width: none;
+  max-height: calc(var(--visible-height) - var(--space) - 8px);
+  border: 1px solid var(--color-gray-6);
+  border-radius: 18px;
+  color: var(--color-gray-12);
+  background: color-mix(in srgb, var(--color-gray-2) 95%, transparent);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 6px 30px #0003,
+    0 1px 5px #0001;
+  overflow: hidden;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.16);
+}
+dialog.expanded {
+  height: var(--visible-height);
+}
+dialog .fields {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 0.25rem;
+  padding: 0 1rem;
+  caret-color: var(--color-blue-11);
+  overflow-wrap: anywhere;
+}
+dialog:not(.expanded) .fields {
+  max-height: max(10rem, var(--visible-height) * 0.48);
+}
+dialog footer {
+  margin: 0.25rem 0.5rem 0.5rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--color-gray-4);
+}
+dialog [type="submit"] {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+dialog [type="submit"]:disabled {
+  background: var(--color-gray-4);
+}
