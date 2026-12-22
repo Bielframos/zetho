@@ -4,6 +4,12 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.42.2] - 2026-12-22
+
+### Melhorias
+
+- Otimização da busca de jogos nas menções com `@` no fórum.
+
 ## [1.42.1] - 2026-12-22
 
 ### Melhorias
