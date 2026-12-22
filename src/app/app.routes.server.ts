@@ -159,6 +159,14 @@ export const serverRoutes: ServerRoute[] = [
   // As anotações pessoais do diário só são buscadas no navegador, pelo dono:
   // nunca entram no HTML cacheado na borda.
   {
+    path: 'player/:gamertag/entrada/:id',
+    renderMode: RenderMode.Server,
+  },
+  {
+    path: 'player/:gamertag/diario/:id',
+    renderMode: RenderMode.Server,
+  },
+  {
     path: 'player/:gamertag/diario',
     renderMode: RenderMode.Server,
     headers: EDGE_CACHE_5_MIN,

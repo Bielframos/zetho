@@ -4,6 +4,13 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-22
+
+### Novidades
+
+- Publique uma discussão no fórum sem escolher um jogo.
+- Digite `@` em publicações e respostas para mencionar jogos da sua biblioteca, suas listas públicas, entradas e registros do diário. Alterne o tipo com `Tab` e passe o mouse ou use o teclado para ver a capa e o resumo de cada menção. Logo após o título, a prévia mostra o ano e a nota do jogo, a quantidade de jogos da lista, o status da entrada ou a data do registro. As prévias de listas mostram até três capas sobrepostas.
+
 ## [1.41.1] - 2026-12-09
 
 ### Correções

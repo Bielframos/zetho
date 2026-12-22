@@ -8,10 +8,50 @@ import { NotificationStore } from '../system/notifications/notification.store';
 import { SeoService } from '../system/seo/seo.service';
 import { ZCoinsService } from '../zCoins/zcoins.service';
 import { SocialApi } from '../../shared/infra/social-api';
+import { ListService } from '../lists/list.service';
+import { ZEntryService } from '../zEntries/zEntries.service';
+import { ForumMentions } from './forum-mentions';
 import { ForumService } from './forum.service';
 import { ForumFeedPage } from './pages/forum-feed/forum-feed';
 import { ForumPostPage } from './pages/forum-post/forum-post';
 import { ForumPostDetailResponse, ForumPostsPageResponse } from './forum.types';
+
+describe('ForumMentions', () => {
+  it('restricts suggestions to personal games and published lists of the current profile', async () => {
+    const profile = signal<{ gamertag: string; fingerprint: string } | null>({
+      gamertag: 'Ana', fingerprint: 'a',
+    });
+    const list = { ownerFingerprint: 'a', slug: 'rpg', title: 'RPG', isPublic: true };
+    const getLists = jasmine.createSpy().and.resolveTo({ rows: [
+      list, { ...list, ownerFingerprint: 'b' }, { ...list, isPublic: false },
+      { ...list, status: 'draft' }, { ...list, ownerType: 'system' },
+    ] });
+    const entry = {
+      ownerFingerprint: 'a', status: 'playing', game: { slug: 'hades', name: 'Hades' },
+    };
+    const getUserEntries = jasmine.createSpy().and.resolveTo({ rows: [
+      entry, { ...entry, ownerFingerprint: 'b' }, { ...entry, status: 'wishlist' },
+    ] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthStore, useValue: { profile } },
+        { provide: ListService, useValue: { getLists } },
+        { provide: ZEntryService, useValue: { getUserEntries } },
+      ],
+    });
+    const mentions = TestBed.inject(ForumMentions);
+    expect((await mentions.search()('lists', 'RPG')).map((item) => item.href))
+      .toEqual(['/player/Ana/listas/rpg']);
+    expect(getLists).toHaveBeenCalledWith(jasmine.objectContaining({
+      userFingerprint: 'a', onlyPublicOnes: true, titleQuery: 'RPG',
+    }));
+    expect((await mentions.search()('games', 'Hades')).map((item) => item.href))
+      .toEqual(['/jogo/hades']);
+    expect(getUserEntries).toHaveBeenCalledWith('a', 'library', { pageSize: 8, q: 'Hades' });
+    profile.set(null);
+    expect(await mentions.search()('games', 'Hades')).toEqual([]);
+  });
+});
 
 describe('ForumService', () => {
   let service: ForumService;
@@ -65,6 +105,16 @@ describe('ForumService', () => {
       'forum/posts?page=1&gameSlug=elden-ring&sort=top',
       'GET',
     );
+  });
+
+  it('omits the game for general posts and their replies', async () => {
+    const content = '<p>Hades</p>';
+    await service.createPost({ title: 'Jogos da semana', content });
+    await service.createReply({ parentId: 'post', gameId: null, content });
+    expect(apiSpy.request.calls.allArgs()).toEqual([
+      ['social/comments', 'POST', { title: 'Jogos da semana', content }],
+      ['social/comments', 'POST', { parentId: 'post', content }],
+    ]);
   });
 
   it('returns null on 404 when fetching post by slug or id', async () => {

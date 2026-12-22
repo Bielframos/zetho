@@ -32,6 +32,8 @@ import { RichTextEditorComponent } from '../../../../shared/ui/rich-text-editor/
 import { UiSkeleton } from '../../../../shared/ui/skeleton';
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
+import { ForumLinks } from '../../forum-links';
+import { ForumMentions } from '../../forum-mentions';
 import { ForumService } from '../../forum.service';
 import {
   checkForumContent,
@@ -54,6 +56,7 @@ const PAGE_SIZE = 12;
     InfiniteScrollDirective,
     RelativeTimePipe,
     RichTextEditorComponent,
+    ForumLinks,
     UiCombobox,
     UiLoading,
     UiSkeleton,
@@ -63,6 +66,7 @@ const PAGE_SIZE = 12;
 })
 export class ForumFeedPage implements OnDestroy {
   readonly authStore = inject(AuthStore);
+  readonly mentions = inject(ForumMentions);
   private readonly forumService = inject(ForumService);
   private readonly gameService = inject(GameService);
   private readonly notification = inject(NotificationStore);
@@ -134,10 +138,8 @@ export class ForumFeedPage implements OnDestroy {
 
   readonly canSubmitPost = computed(() => {
     const titleLen = this.postTitle().trim().length;
-    const hasGame = this.selectedPostGames().length > 0;
     return (
       !this.submittingPost() &&
-      hasGame &&
       titleLen >= 3 &&
       titleLen <= 255 &&
       this.postContentCheck().valid
@@ -244,18 +246,24 @@ export class ForumFeedPage implements OnDestroy {
 
   openComposer(): void {
     const active = this.activeGame();
-    if (active && this.selectedPostGames().length === 0) {
-      this.selectedPostGames.set([
-        {
-          id: active.$id,
-          label: active.name,
-          description: active.releaseYear ?? undefined,
-          imageUrl: active.coverUrl ?? undefined,
-          imageShape: 'cover',
-        },
-      ]);
-    }
+    if (active) this.prefillGame(active);
     this.composerOpen.set(true);
+  }
+
+  private prefillGame(game: ForumGameSummary): void {
+    if (this.selectedPostGames().length || this.postTitle() || this.postContent()) {
+      return;
+    }
+    this.searchedGamesById.set(game.$id, game);
+    this.selectedPostGames.set([
+      {
+        id: game.$id,
+        label: game.name,
+        description: game.releaseYear ?? undefined,
+        imageUrl: game.coverUrl ?? undefined,
+        imageShape: 'cover',
+      },
+    ]);
   }
 
   closeComposer(): void {
@@ -273,12 +281,11 @@ export class ForumFeedPage implements OnDestroy {
     const selectedGame = this.selectedPostGames()[0];
     const title = this.postTitle().trim();
     const content = this.postContent().trim();
-    if (!selectedGame || !title || !content) return;
 
     this.submittingPost.set(true);
     try {
       const created = await this.forumService.createPost({
-        gameId: selectedGame.id,
+        gameId: selectedGame?.id ?? null,
         title,
         content,
       });
@@ -288,22 +295,17 @@ export class ForumFeedPage implements OnDestroy {
         .catch(() => undefined);
 
       const profile = this.authStore.profile();
-      const gameSummary = this.searchedGamesById.get(selectedGame.id) ??
-        (this.activeGame()?.$id === selectedGame.id
-          ? this.activeGame()
-          : null) ?? {
-          $id: selectedGame.id,
-          name: selectedGame.label,
-          slug: '',
-          coverUrl: selectedGame.imageUrl ?? null,
-          releaseYear: selectedGame.description ?? null,
-        };
+      const activeGame = this.activeGame();
+      const gameSummary = selectedGame
+        ? this.searchedGamesById.get(selectedGame.id) ??
+          (activeGame?.$id === selectedGame.id ? activeGame : null)
+        : null;
 
       const optimisticPost: ForumPostItem = {
         $id: created.$id,
         $createdAt: created.$createdAt ?? new Date().toISOString(),
         $updatedAt: created.$updatedAt,
-        gameId: selectedGame.id,
+        gameId: selectedGame?.id ?? null,
         title: created.title ?? title,
         slug: created.slug ?? created.$id,
         content: created.content ?? content,
@@ -326,9 +328,10 @@ export class ForumFeedPage implements OnDestroy {
         game: gameSummary,
       };
 
-      this.requestGeneration += 1;
-      const activeFilterGame = this.activeGame();
-      if (!activeFilterGame || activeFilterGame.$id === selectedGame.id) {
+      if (!activeGame || activeGame.$id === selectedGame?.id) {
+        this.requestGeneration += 1;
+        this.loading.set(false);
+        this.loadingMore.set(false);
         this.posts.update((current) => [
           optimisticPost,
           ...current.filter((item) => item.$id !== optimisticPost.$id),
@@ -336,6 +339,7 @@ export class ForumFeedPage implements OnDestroy {
         this.total.update((count) => count + 1);
       }
 
+      this.selectedPostGames.set([]);
       this.postTitle.set('');
       this.postContent.set('');
       this.composerOpen.set(false);
@@ -525,16 +529,8 @@ export class ForumFeedPage implements OnDestroy {
 
         if (gameSlug) {
           this.activeGame.set(resolvedGame);
-          if (resolvedGame && this.selectedPostGames().length === 0) {
-            this.selectedPostGames.set([
-              {
-                id: resolvedGame.$id,
-                label: resolvedGame.name,
-                description: resolvedGame.releaseYear ?? undefined,
-                imageUrl: resolvedGame.coverUrl ?? undefined,
-                imageShape: 'cover',
-              },
-            ]);
+          if (resolvedGame && this.createParam() === '1' && this.composerOpen()) {
+            this.prefillGame(resolvedGame);
           }
         } else if (!activeGameId) {
           this.activeGame.set(null);

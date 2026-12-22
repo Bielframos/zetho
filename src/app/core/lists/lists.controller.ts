@@ -15,13 +15,28 @@ export type ParsedZereiListRow = ZereiListRow & {
   }[];
 };
 
+function parseList(list: ZereiListRow): ParsedZereiListRow {
+  return {
+    ...list,
+    parsedLatestAdditions: list.latestAdditions?.flatMap((item) => {
+      try {
+        const addition = JSON.parse(item);
+        return addition ? [addition] : [];
+      } catch {
+        return [];
+      }
+    }),
+  };
+}
+
 export function listCoverPreviews(list: ParsedZereiListRow) {
   const custom = list.coverImageUrls?.filter(Boolean) ?? [];
   if (custom.length) {
     return custom.slice(0, 3).map((url) => ({ url, alt: `${list.title} cover` }));
   }
-  return (list.parsedLatestAdditions ?? [])
-    .filter((item) => item.gameCoverUrl)
+  const additions = list.parsedLatestAdditions ?? parseList(list).parsedLatestAdditions;
+  return (additions ?? [])
+    .filter((item) => typeof item.gameCoverUrl === 'string' && item.gameCoverUrl)
     .slice(0, 3)
     .map((item) => ({ url: item.gameCoverUrl, alt: `${item.gameName} cover` }));
 }
@@ -96,7 +111,7 @@ export class ListsController {
         onlyPublicOnes,
       });
 
-      const parsedRows = lists.rows.map(this.parseList);
+      const parsedRows = lists.rows.map(parseList);
 
       if (loadMore) {
         this.lists.update((state) => [...state, ...parsedRows]);
@@ -131,7 +146,7 @@ export class ListsController {
       this.awaitingCreation.set(true);
       const newList = await this.listService.createList(input);
       if (newList.ownerType === 'system') return newList;
-      this.lists.update((state) => [this.parseList(newList), ...state]);
+      this.lists.update((state) => [parseList(newList), ...state]);
       void this.zCoinsService
         .applyInput('create_list', newList.$id)
         .catch(() => undefined);
@@ -176,7 +191,7 @@ export class ListsController {
 
       this.lists.update((prev) =>
         prev.map((item) =>
-          item.$id === list.$id ? this.parseList(response.updatedList) : item,
+          item.$id === list.$id ? parseList(response.updatedList) : item,
         ),
       );
 
@@ -200,20 +215,6 @@ export class ListsController {
   /* =======================
      Helpers
      ======================= */
-
-  private parseList(list: ZereiListRow): ParsedZereiListRow {
-    return {
-      ...list,
-      parsedLatestAdditions: list.latestAdditions?.flatMap((item) => {
-        try {
-          const addition = JSON.parse(item);
-          return addition ? [addition] : [];
-        } catch {
-          return [];
-        }
-      }),
-    };
-  }
 
   private resetState() {
     this.lists.set([]);

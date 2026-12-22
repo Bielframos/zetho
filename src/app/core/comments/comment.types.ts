@@ -2,7 +2,7 @@ import { StoredList, StoredRow } from '../../shared/infra/appwrite/appwrite.type
 import { UserProfileRow } from '../../types';
 
 type Comment = {
-  gameId: string;
+  gameId: string | null;
   userProfile: UserProfileRow;
   title?: string | null;
   slug?: string | null;

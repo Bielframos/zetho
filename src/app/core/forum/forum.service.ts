@@ -68,24 +68,24 @@ export class ForumService {
   }
 
   async createPost(input: {
-    gameId: string;
+    gameId?: string | null;
     title: string;
     content: string;
   }): Promise<CommentRow> {
     return this.api.request<CommentRow>('social/comments', 'POST', {
-      gameId: input.gameId,
+      ...(input.gameId ? { gameId: input.gameId } : {}),
       title: input.title,
       content: input.content,
     });
   }
 
   async createReply(input: {
-    gameId: string;
+    gameId?: string | null;
     parentId: string;
     content: string;
   }): Promise<CommentRow> {
     return this.api.request<CommentRow>('social/comments', 'POST', {
-      gameId: input.gameId,
+      ...(input.gameId ? { gameId: input.gameId } : {}),
       parentId: input.parentId,
       content: input.content,
     });

@@ -2,6 +2,7 @@ import { EmailConfirmationNotice } from '../../../auth/components/email-confirma
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
 import { FollowControl } from '../../../../shared/ui/follow-control';
 import { SeoService } from '../../../system/seo/seo.service';
+import { ForumLinks } from '../../../forum/forum-links';
 import { FeedReviewContent } from '../../../ratings/components/feed-review-content';
 import { FeedReviewVotes } from '../../../ratings/components/feed-review-votes';
 import { ReviewSpoilerGate } from '../../../ratings/components/review-spoiler-gate';
@@ -59,6 +60,7 @@ const STATUS_ICONS: Record<FeedGameStatus, string> = {
     OnboardingResume,
     ContinuePlaying,
     FeedReviewContent,
+    ForumLinks,
     FeedReviewVotes,
     ReviewSpoilerGate,
     RouterLink,

@@ -31,6 +31,8 @@ import { UiLoading } from '../../../../shared/ui/loading';
 import { RichTextEditorComponent } from '../../../../shared/ui/rich-text-editor/rich-text-editor';
 import { RelativeTimePipe } from '../../../../utils/pipes';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
+import { ForumLinks } from '../../forum-links';
+import { ForumMentions } from '../../forum-mentions';
 import { ForumService } from '../../forum.service';
 import { ReportAction } from '../../../../shared/app/safety/report-action';
 import {
@@ -66,6 +68,7 @@ export interface NestedReplyBucket {
     RouterLink,
     RelativeTimePipe,
     RichTextEditorComponent,
+    ForumLinks,
     UiLoading,
     ForumLengthCounter,
     ReportAction,
@@ -74,6 +77,7 @@ export interface NestedReplyBucket {
 })
 export class ForumPostPage implements OnDestroy {
   readonly authStore = inject(AuthStore);
+  readonly mentions = inject(ForumMentions);
   private readonly forumService = inject(ForumService);
   private readonly notification = inject(NotificationStore);
   private readonly seo = inject(SeoService);

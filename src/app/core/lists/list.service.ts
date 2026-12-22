@@ -10,6 +10,7 @@ const DEFAULT_ITEM_LIMIT = 50;
 export type GetListsInput = {
   userFingerprint: string;
   bySlug?: string;
+  titleQuery?: string;
   onlyPublicOnes?: boolean;
   limit?: number;
   offset?: number;
@@ -44,6 +45,7 @@ export class ListService {
   async getLists({
     userFingerprint,
     bySlug,
+    titleQuery,
     onlyPublicOnes,
     limit = DEFAULT_LIST_LIMIT,
     offset = 0,
@@ -54,6 +56,7 @@ export class ListService {
       Query.offset(offset),
     ];
 
+    if (titleQuery) queries.push(Query.contains('title', titleQuery));
     if (bySlug) queries.push(Query.equal('slug', bySlug));
     if (onlyPublicOnes) queries.push(Query.equal('isPublic', true));
 

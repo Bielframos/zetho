@@ -1,3 +1,4 @@
+import type { GameRow } from '../games/game.types';
 import {
   StoredList,
   StoredRow,
@@ -38,6 +39,9 @@ type ZereiListItem = {
   orderKey: string;
 };
 type ZereiListItemRow = StoredRow<ZereiListItem>;
+export type ZereiListItemRowExpanded = Omit<ZereiListItemRow, 'game'> & {
+  game: GameRow;
+};
 type ZereiListItems = StoredList<ZereiListItemRow>;
 
 export type {

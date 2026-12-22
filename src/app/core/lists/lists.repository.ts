@@ -1,3 +1,4 @@
+import type { ZereiListItemRowExpanded } from './lists.type';
 import { AuthStore } from '../auth/auth.store';
 import { Injectable, inject } from '@angular/core';
 import { SocialApi } from '../../shared/infra/social-api';
@@ -72,7 +73,7 @@ export class ListsRepository {
   }
 
   listItems(listId: string, limit = 50, offset = 0) {
-    return this.read<{ rows: ZereiListItemRow[]; total: number }>(
+    return this.read<{ rows: ZereiListItemRowExpanded[]; total: number }>(
       `lists/${encodeURIComponent(listId)}/items?limit=${limit}&offset=${offset}`,
     );
   }

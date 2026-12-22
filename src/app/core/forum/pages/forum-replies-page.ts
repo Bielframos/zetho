@@ -10,6 +10,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { ForumLinks } from '../forum-links';
 import { ForumService } from '../forum.service';
 import { ForumPostItem, ForumReplyItem } from '../forum.types';
 import { SeoService } from '../../system/seo/seo.service';
@@ -18,7 +19,7 @@ import { UiLoading } from '../../../shared/ui/loading';
 
 @Component({
   selector: 'app-forum-replies-page',
-  imports: [RouterLink, UiLoading],
+  imports: [RouterLink, UiLoading, ForumLinks],
   template: `<main class="mx-auto max-w-3xl p-4">
     @if (loading()) {
       <ui-loading />
@@ -38,6 +39,7 @@ import { UiLoading } from '../../../shared/ui/loading';
           </p>
           <div
             class="prose my-3 max-w-none"
+            forumLinks
             [innerHTML]="safeHtml(reply.content)"
           ></div>
           <a
