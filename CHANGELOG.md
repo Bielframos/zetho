@@ -4,6 +4,12 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.42.1] - 2026-12-22
+
+### Melhorias
+
+- Ao digitar `@` no fórum, veja até cinco sugestões por tipo antes de escrever uma busca. O menu e as prévias agora exibem o carregamento centralizado.
+
 ## [1.42.0] - 2026-12-22
 
 ### Novidades

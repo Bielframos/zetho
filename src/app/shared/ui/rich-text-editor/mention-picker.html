@@ -42,7 +42,12 @@
   </div>
   <div aria-live="polite" class="text-sm text-gray-11">
     @if (state() === 'loading') {
-    <div class="px-3 pb-2"><ui-loading [inline]="true" size="sm" /></div>
+    <ui-loading
+      class="block py-2"
+      variant="subtle"
+      size="sm"
+      [fallback]="query().trim() ? 'Buscando…' : 'Carregando sugestões…'"
+    />
     } @else if (state() === 'error') {
     <p class="px-3 pb-2 text-danger">
       Não foi possível buscar. Tente novamente.
