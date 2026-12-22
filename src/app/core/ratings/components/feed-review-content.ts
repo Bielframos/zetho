@@ -18,11 +18,12 @@ export function getReviewText(document: Document, sanitizer: DomSanitizer, conte
   template: `
     <div class="text-sm leading-7">
       <span [id]="'feed-review-' + reviewId()">
-        @if (isLong() && !expanded()) {
+        @if (isLong() && !expanded() && !preserveMarkup()) {
           <span class="break-words font-light text-gray-11">{{ preview() }}…</span>
         } @else {
           <span
             class="prose  prose-sm  max-w-none break-words text-gray-11 leading-7 prose-p:font-light [&>p:last-child]:inline [&>p:last-child]:mb-0"
+            [class.line-clamp-6]="isLong() && !expanded()"
             [innerHTML]="content()"
           ></span>
         }
@@ -44,6 +45,7 @@ export class FeedReviewContent {
   private readonly sanitizer = inject(DomSanitizer);
   readonly reviewId = input.required<string>();
   readonly content = input.required<string>();
+  readonly preserveMarkup = input(false);
   readonly expanded = signal(false);
 
   private readonly characters = computed(() =>

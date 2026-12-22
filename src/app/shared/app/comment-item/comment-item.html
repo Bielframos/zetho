@@ -16,7 +16,7 @@
   </a>
 
   <!-- Conteúdo -->
-  <p class="pl-10 font-light -mt-1">{{ comment().content }}</p>
+  <div forumLinks class="prose prose-sm pl-10 font-light -mt-1" [innerHTML]="comment().content"></div>
 
   <!-- Ações -->
   <div class="pl-10 mt-2 flex flex-wrap gap-2">

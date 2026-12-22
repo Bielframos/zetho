@@ -1,5 +1,22 @@
 <div class="tiptap-editor-container" *ngIf="editor">
+  @if (mentionSearch) {
+    <ui-mention-picker
+      [search]="mentionSearch"
+      [editor]="editor"
+    />
+  }
   <div class="tiptap-toolbar">
+    @if (mentionSearch) {
+      <button
+        type="button"
+        title="Inserir menção (@)"
+        aria-label="Inserir menção"
+        (mousedown)="$event.preventDefault()"
+        (click)="openMentions()"
+      >
+        <i class="ph ph-at" aria-hidden="true"></i>
+      </button>
+    }
     <button
       type="button"
       (click)="toggleBold()"
@@ -97,10 +114,11 @@
   </div>
 
   <div class="relative">
-    @if (placeholder && editor.isEmpty) {
+    @if (placeholder && editor.isEmpty && !picker()?.opened()) {
       <p class="tiptap-placeholder" aria-hidden="true">{{ placeholder }}</p>
     }
     <tiptap-editor
+      [class.mention-editor]="!!mentionSearch"
       class="tiptap-content"
       [editor]="editor"
     ></tiptap-editor>

@@ -26,6 +26,15 @@ export const PROFILE_ROUTES = [
       { path: '', component: ProfilePage },
       { path: 'listas', component: ListsPage },
       { path: 'listas/:slug', component: ListPage },
+      {
+        path: 'entrada/:id',
+        loadComponent: () => import('./pages/record').then((m) => m.ProfileRecordPage),
+      },
+      {
+        path: 'diario/:id',
+        data: { diary: true },
+        loadComponent: () => import('./pages/record').then((m) => m.ProfileRecordPage),
+      },
       { path: 'conexoes', component: ConnectionsPage },
       { path: 'reviews', component: ProfileReviewsPage },
       {

@@ -191,6 +191,7 @@
           </div>
           <div
             class="prose  prose-xs  max-w-none text-sm text-gray-11 prose-p:my-0 line-clamp-2"
+            forumLinks
             [innerHTML]="item.parentComment.content"
           ></div>
         </div>
@@ -232,6 +233,7 @@
         >
           <div
             class="prose  prose-sm  max-w-none prose-p:font-light"
+            forumLinks
             [class.line-clamp-3]="!isCommentExpanded(item.$id)"
             [innerHTML]="item.content"
           ></div>

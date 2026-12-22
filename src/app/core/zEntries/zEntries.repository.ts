@@ -5,6 +5,7 @@ import {
   EntryDetailsPatch,
   EntryDetailsResult,
   EntryGrouping,
+  RecordFilters,
   ProfileEntriesPage,
   ZEntryRow,
 } from './zEntries.types';
@@ -72,11 +73,9 @@ export class ZEntriesRepository {
 
   async findMany(
     userFingerprint: string,
-    opts?: {
-      status: Exclude<ZEntryRow['status'], null | undefined>;
+    opts?: RecordFilters & {
+      status: Exclude<ZEntryRow['status'], null | undefined> | 'all' | 'library';
       group?: EntryGrouping;
-      pageSize?: number;
-      offset?: number;
     },
   ) {
     const params = new URLSearchParams({
@@ -84,6 +83,8 @@ export class ZEntriesRepository {
       group: opts?.group ?? 'none',
       limit: String(opts?.pageSize ?? 32),
       offset: String(opts?.offset ?? 0),
+      ...(opts?.q && { q: opts.q }),
+      ...(opts?.entryId && { entryId: opts.entryId }),
     });
     return this.api.requestPublic<ProfileEntriesPage>(
       `profile/${encodeURIComponent(userFingerprint)}/entries?${params}`,
@@ -93,11 +94,13 @@ export class ZEntriesRepository {
   /** Diário público de um perfil (zerados e iniciados, mais recentes primeiro). */
   findDiary(
     userFingerprint: string,
-    opts: { pageSize?: number; offset?: number } = {},
+    opts: RecordFilters = {},
   ) {
     const params = new URLSearchParams({
       limit: String(opts.pageSize ?? 30),
       offset: String(opts.offset ?? 0),
+      ...(opts.q && { q: opts.q }),
+      ...(opts.entryId && { entryId: opts.entryId }),
     });
     return this.api.requestPublic<DiaryPage>(
       `profile/${encodeURIComponent(userFingerprint)}/diary?${params}`,

@@ -10,17 +10,20 @@ import {
   PLATFORM_ID,
   SimpleChanges,
   ViewEncapsulation,
+  viewChild,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Editor } from '@tiptap/core';
+import { InlineMention } from './mention';
+import { MentionPicker, MentionSearch } from './mention-picker';
 import StarterKit from '@tiptap/starter-kit';
 import { TiptapEditorDirective } from 'ngx-tiptap';
 
 @Component({
   selector: 'app-rich-text-editor',
   standalone: true,
-  imports: [CommonModule, FormsModule, TiptapEditorDirective],
+  imports: [CommonModule, FormsModule, TiptapEditorDirective, MentionPicker],
   encapsulation: ViewEncapsulation.None,
   templateUrl: './rich-text-editor.html',
   styles: `
@@ -129,6 +132,25 @@ import { TiptapEditorDirective } from 'ngx-tiptap';
       margin: 12px 0;
     }
 
+    .mention-draft {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 2px;
+      vertical-align: baseline;
+      max-width: 100%;
+      padding: 0 7px;
+      border-radius: 8px;
+      color: var(--color-blue-11);
+      background: var(--color-blue-3);
+      box-shadow: inset 0 0 0 1px var(--color-blue-8);
+    }
+
+    .mention-draft input {
+      field-sizing: content;
+      min-width: 4ch;
+      max-width: min(25ch, 55vw);
+    }
+
     .tiptap-content h1 {
       font-size: 1.5rem;
       font-weight: 700;
@@ -157,6 +179,8 @@ import { TiptapEditorDirective } from 'ngx-tiptap';
 export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
+  @Input() mentionSearch?: MentionSearch;
+  readonly picker = viewChild(MentionPicker);
   @Input() content: string = '';
   @Input() placeholder: string = 'Escreva sua crítica aqui...';
   @Output() contentChange = new EventEmitter<string>();
@@ -167,9 +191,30 @@ export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.isBrowser) return;
 
     this.editor = new Editor({
-      extensions: [StarterKit],
+      extensions: this.mentionSearch
+        ? [
+            InlineMention,
+            StarterKit.configure({ link: { openOnClick: false } }),
+          ]
+        : [StarterKit],
       content: this.content,
       editorProps: {
+        decorations: (state) => this.picker()?.decorations(state.doc) ?? null,
+        handleTextInput: (view, from, to, text) => {
+          if (
+            text !== '@' ||
+            !this.mentionSearch ||
+            from !== to ||
+            view.composing
+          )
+            return false;
+          const pos = view.state.doc.resolve(from);
+          const before = pos.parent.textBetween(0, pos.parentOffset);
+          if (pos.parent.type.spec.code || (before && !/[\s([{]$/.test(before)))
+            return false;
+          this.openMentions();
+          return true;
+        },
         attributes: {
           role: 'textbox',
           'aria-multiline': 'true',
@@ -186,9 +231,14 @@ export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
     if (changes['content'] && this.editor) {
       const newVal = changes['content'].currentValue || '';
       if (this.editor.getHTML() !== newVal) {
+        this.picker()?.close();
         this.editor.commands.setContent(newVal);
       }
     }
+  }
+
+  openMentions() {
+    this.picker()?.open();
   }
 
   toggleBold() {
@@ -229,6 +279,7 @@ export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.editor) {
+      this.picker()?.close();
       this.editor.destroy();
     }
   }

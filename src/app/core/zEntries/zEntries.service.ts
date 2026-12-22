@@ -6,6 +6,7 @@ import type {
   EntryDetailsPatch,
   EntryDetailsResult,
   EntryGrouping,
+  RecordFilters,
 } from './zEntries.types';
 import { ZEntriesRepository } from './zEntries.repository';
 
@@ -29,8 +30,8 @@ export class ZEntryService {
   private analytics = inject(Analytics, { optional: true });
   async getUserEntries(
     userFingerprint: string,
-    status: Exclude<ZEntryRow['status'], null | undefined>,
-    opts?: { pageSize?: number; offset?: number; group?: EntryGrouping },
+    status: Exclude<ZEntryRow['status'], null | undefined> | 'all' | 'library',
+    opts?: RecordFilters & { group?: EntryGrouping },
   ) {
     return this.repository.findMany(userFingerprint, { status, ...opts });
   }
@@ -126,7 +127,7 @@ export class ZEntryService {
 
   getDiary(
     userFingerprint: string,
-    opts?: { pageSize?: number; offset?: number },
+    opts?: RecordFilters,
   ) {
     return this.repository.findDiary(userFingerprint, opts);
   }
