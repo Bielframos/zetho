@@ -29,6 +29,7 @@ describe('ForumMentions', () => {
     const entry = {
       ownerFingerprint: 'a', status: 'playing', game: { slug: 'hades', name: 'Hades' },
     };
+    const getDiary = jasmine.createSpy().and.resolveTo({ rows: [] });
     const getUserEntries = jasmine.createSpy().and.resolveTo({ rows: [
       entry, { ...entry, ownerFingerprint: 'b' }, { ...entry, status: 'wishlist' },
     ] });
@@ -36,7 +37,7 @@ describe('ForumMentions', () => {
       providers: [
         { provide: AuthStore, useValue: { profile } },
         { provide: ListService, useValue: { getLists } },
-        { provide: ZEntryService, useValue: { getUserEntries } },
+        { provide: ZEntryService, useValue: { getUserEntries, getDiary } },
       ],
     });
     const mentions = TestBed.inject(ForumMentions);
@@ -48,6 +49,16 @@ describe('ForumMentions', () => {
     expect((await mentions.search()('games', 'Hades')).map((item) => item.href))
       .toEqual(['/jogo/hades']);
     expect(getUserEntries).toHaveBeenCalledWith('a', 'library', { pageSize: 8, q: 'Hades' });
+    await mentions.search()('games', '');
+    await mentions.search()('entries', '');
+    await mentions.search()('lists', '');
+    await mentions.search()('diary', '');
+    expect(getDiary).toHaveBeenCalledWith('a', { pageSize: 5, q: '' });
+    expect(getUserEntries).toHaveBeenCalledWith('a', 'library', { pageSize: 5, q: '' });
+    expect(getUserEntries).toHaveBeenCalledWith('a', 'all', { pageSize: 5, q: '' });
+    expect(getLists).toHaveBeenCalledWith(jasmine.objectContaining({
+      userFingerprint: 'a', onlyPublicOnes: true, limit: 5,
+    }));
     profile.set(null);
     expect(await mentions.search()('games', 'Hades')).toEqual([]);
   });
