@@ -24,7 +24,7 @@ export class ForumMentions {
       if (!profile?.fingerprint || !profile.gamertag) return [];
       const owner = profile.fingerprint;
       const prefix = '/player/' + encodeURIComponent(profile.gamertag);
-      const pageSize = 8;
+      const pageSize = q ? 8 : 5;
       if (type === 'lists') {
         const page = await this.lists.getLists({
           userFingerprint: owner,

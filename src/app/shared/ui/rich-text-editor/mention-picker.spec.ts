@@ -3,6 +3,68 @@ import { RichTextEditorComponent } from './rich-text-editor';
 import { MentionSearch } from './mention-picker';
 
 describe('Menções no editor do fórum', () => {
+  it('antecipa os quatro tipos no foco e reutiliza as sugestões ao alternar e limpar', async () => {
+    const fixture = TestBed.createComponent(RichTextEditorComponent);
+    const search = jasmine.createSpy<MentionSearch>().and.callFake(async (type, q) =>
+      Array.from({ length: 5 }, (_, index) => ({
+        label: q || type + index,
+        href: '/jogo/' + type + index,
+      })),
+    );
+    fixture.componentRef.setInput('mentionSearch', search);
+    fixture.detectChanges();
+    expect(search).not.toHaveBeenCalled();
+    fixture.componentInstance.editor!.view.focus();
+    await fixture.whenStable();
+    expect(search.calls.allArgs()).toEqual([
+      ['games', ''], ['lists', ''], ['entries', ''], ['diary', ''],
+    ]);
+    fixture.componentInstance.openMentions();
+    const picker = fixture.componentInstance.picker()!;
+    const field = picker.field().nativeElement;
+    const refresh = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    for (const type of ['games', 'lists', 'entries', 'diary']) {
+      await refresh();
+      expect(picker.results().length).toBe(5);
+      expect(picker.results()[0].label).toBe(type + '0');
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    }
+    picker.query.set('Hades');
+    fixture.detectChanges();
+    picker.query.set('');
+    await refresh();
+    expect(search).toHaveBeenCalledTimes(4);
+    expect(picker.results()[0].label).toBe('games0');
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.editor!.getHTML()).toContain('/jogo/games0');
+  });
+
+  it('descarta sugestões de outro perfil mesmo se a resposta chegar depois', async () => {
+    const fixture = TestBed.createComponent(RichTextEditorComponent);
+    let finish!: (results: { label: string; href: string }[]) => void;
+    const pending: ReturnType<MentionSearch> = new Promise((resolve) => {
+      finish = resolve;
+    });
+    fixture.componentRef.setInput('mentionSearch', () => pending);
+    fixture.detectChanges();
+    fixture.componentInstance.openMentions();
+    fixture.detectChanges();
+    const picker = fixture.componentInstance.picker()!;
+    expect(picker.state()).toBe('loading');
+    fixture.componentRef.setInput('mentionSearch', async () => [
+      { label: 'Novo perfil', href: '/jogo/novo' },
+    ]);
+    fixture.detectChanges();
+    finish([{ label: 'Antigo', href: '/jogo/antigo' }]);
+    await fixture.whenStable();
+    expect(picker.results().map((item) => item.label)).toEqual(['Novo perfil']);
+  });
+
   it('ignora resultados antigos ao trocar o tipo e fecha com Escape', async () => {
     const fixture = TestBed.createComponent(RichTextEditorComponent);
     let finish!: (value: { label: string; href: string }[]) => void;

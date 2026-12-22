@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   ElementRef,
   effect,
   input,
@@ -12,6 +13,7 @@ import type { Editor } from '@tiptap/core';
 import { UiLoading } from '../loading';
 
 let nextPickerId = 0;
+const INITIAL_RESULTS_TTL = 60_000;
 
 const types = [
   { key: 'games', label: 'Jogos', placeholder: 'Meu jogo…' },
@@ -24,9 +26,10 @@ const types = [
   { key: 'diary', label: 'Diário', placeholder: 'Meu diário…' },
 ] as const;
 
+type MentionType = (typeof types)[number]['key'];
 export type MentionResult = { label: string; href: string; detail?: string };
 export type MentionSearch = (
-  type: (typeof types)[number]['key'],
+  type: MentionType,
   query: string,
 ) => Promise<MentionResult[]>;
 
@@ -51,6 +54,31 @@ export class MentionPicker {
   readonly opened = signal(false);
   private position = 0;
 
+  // O callback de busca muda com o perfil. Cada perfil recebe um cache novo.
+  private readonly initialResults = computed(() => {
+    const search = this.search();
+    const cache = new Map<
+      MentionType,
+      { expires: number; results: Promise<MentionResult[]> }
+    >();
+    return (type: MentionType) => {
+      const cached = cache.get(type);
+      if (cached && cached.expires > Date.now()) return cached.results;
+
+      const results = search(type, '');
+      cache.set(type, { results, expires: Date.now() + INITIAL_RESULTS_TTL });
+      results.catch(() => {
+        if (cache.get(type)?.results === results) cache.delete(type);
+      });
+      return results;
+    };
+  });
+
+  preload() {
+    const initial = this.initialResults();
+    for (const { key } of types) void initial(key);
+  }
+
   constructor() {
     effect((cleanup) => {
       if (!this.opened()) return;
@@ -69,23 +97,27 @@ export class MentionPicker {
       const query = this.query().trim();
       this.results.set([]);
       this.selected.set(0);
-      if (!this.opened() || !query) {
+      if (!this.opened()) {
         this.state.set('idle');
         return;
       }
 
       this.state.set('loading');
       let current = true;
-      const timer = setTimeout(async () => {
+      const load = async () => {
         try {
-          const results = await search(type, query);
+          const results = await (query
+            ? search(type, query)
+            : this.initialResults()(type));
           if (!current) return;
           this.results.set(results);
           this.state.set('ready');
         } catch {
           if (current) this.state.set('error');
         }
-      }, 250);
+      };
+      const timer = query ? setTimeout(load, 250) : undefined;
+      if (!query) void load();
       cleanup(() => {
         current = false;
         clearTimeout(timer);
@@ -106,6 +138,7 @@ export class MentionPicker {
   }
 
   open() {
+    this.preload();
     const editor = this.editor();
     this.position = editor.state.selection.from;
     this.typeIndex.set(0);

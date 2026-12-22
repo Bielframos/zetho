@@ -42,46 +42,51 @@ const statuses = {
       'not-prose fixed inset-auto m-0 w-80 max-w-[calc(100vw-1rem)] border border-gray-6 bg-gray-1 p-0 text-left text-sm text-gray-12 shadow-lg',
   },
   template: `
-    @let kind = kinds[target().type];
-    <div class="flex items-start gap-3 p-3">
-      @if (covers().length) {
-        <div class="flex shrink-0 -space-x-10">
-          @for (cover of covers(); track cover) {
-            <img
-              class="aspect-3/4 w-16 bg-gray-4 object-cover"
-              [src]="cover"
-              (error)="removeCover(cover)"
-              alt="" />
+    @if (summary.isLoading()) {
+      <div role="status" class="flex min-h-28 items-center justify-center p-8">
+        <ui-loading [inline]="true" size="md" />
+        <span class="sr-only">Carregando prévia…</span>
+      </div>
+    } @else {
+      @let kind = kinds[target().type];
+      <div class="flex items-start gap-3 p-3">
+        @if (covers().length) {
+          <div class="flex shrink-0 -space-x-10">
+            @for (cover of covers(); track cover) {
+              <img
+                class="aspect-3/4 w-16 bg-gray-4 object-cover"
+                [src]="cover"
+                (error)="removeCover(cover)"
+                alt="" />
+            }
+          </div>
+        }
+        <div class="min-w-0 flex-1">
+          <header class="flex items-center gap-1.5 text-xs">
+            <i class="ph text-sm text-blue-11" [class]="kind.icon" aria-hidden="true"></i>
+            <span class="font-medium text-blue-11">{{ kind.label }}</span>
+            @if (target().owner; as owner) {
+              <span class="truncate text-gray-11">&#64;{{ owner }}</span>
+            }
+          </header>
+          @if (summary.error() || !summary.hasValue()) {
+            <p class="mt-1 text-gray-11">Prévia indisponível.</p>
+          } @else if (summary.value(); as item) {
+            <p class="mt-1 line-clamp-5 text-pretty wrap-anywhere">
+              <span class="font-medium">{{ item.title }}</span>
+              @if (item.meta) {
+                &ngsp;<small class="whitespace-nowrap text-xs text-gray-11">· {{ item.meta }}</small>
+              }
+            </p>
+            @if (item.description) {
+              <p class="mt-1 line-clamp-3 text-xs leading-5 wrap-anywhere text-gray-11">
+                {{ item.description }}
+              </p>
+            }
           }
         </div>
-      }
-      <div class="min-w-0 flex-1">
-        <header class="flex items-center gap-1.5 text-xs">
-          <i class="ph text-sm text-blue-11" [class]="kind.icon" aria-hidden="true"></i>
-          <span class="font-medium text-blue-11">{{ kind.label }}</span>
-          @if (target().owner; as owner) {
-            <span class="truncate text-gray-11">&#64;{{ owner }}</span>
-          }
-        </header>
-        @if (summary.isLoading()) {
-          <ui-loading [inline]="true" size="sm" />
-        } @else if (summary.error() || !summary.hasValue()) {
-          <p class="mt-1 text-gray-11">Prévia indisponível.</p>
-        } @else if (summary.value(); as item) {
-          <p class="mt-1 line-clamp-5 text-pretty wrap-anywhere">
-            <span class="font-medium">{{ item.title }}</span>
-            @if (item.meta) {
-              &ngsp;<small class="whitespace-nowrap text-xs text-gray-11">· {{ item.meta }}</small>
-            }
-          </p>
-          @if (item.description) {
-            <p class="mt-1 line-clamp-3 text-xs leading-5 wrap-anywhere text-gray-11">
-              {{ item.description }}
-            </p>
-          }
-        }
       </div>
-    </div>
+    }
   `,
 })
 export class ForumMentionCard {

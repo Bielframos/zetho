@@ -221,6 +221,7 @@ export class RichTextEditorComponent implements OnInit, OnChanges, OnDestroy {
           ...(this.placeholder ? { 'aria-label': this.placeholder } : {}),
         },
       },
+      onFocus: () => this.picker()?.preload(),
       onUpdate: ({ editor }) => {
         this.contentChange.emit(editor.getHTML());
       },
