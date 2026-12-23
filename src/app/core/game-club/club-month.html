@@ -62,10 +62,14 @@ month(poll.targetCycle); @if (current.game; as game) {
 <a
   routerLink="/clube-do-jogo/votacao"
   class="flex items-center gap-3 border-y border-blue-4 bg-blue-2 p-4 text-blue-11 hover:bg-blue-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-6">
+  @if (winnerCover()?.coverUrl; as coverUrl) {
+  <img [src]="coverUrl" alt="" width="36" height="48" class="h-12 w-9 shrink-0 object-cover" />
+  } @else {
   <i
     class="ph"
     [class]="poll.status === 'closed' ? 'ph-trophy' : 'ph-check-square-offset'"
     aria-hidden="true"></i>
+  }
   <span
     class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
     @switch (poll.status) { @case('open') { Vote no jogo de {{ target }} }
@@ -170,8 +174,12 @@ month(poll.targetCycle); @if (current.game; as game) {
     <a
       [routerLink]="['/jogo',winner.slug]"
       [attr.aria-label]="winner.name"
-      class="mb-6 block w-24 overflow-hidden rounded-lg border border-gray-6 focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-32">
-      <ui-game-card [game]="winner" [showEntryStatus]="false" readonlyMode />
+      class="mb-6 block w-24 border border-gray-6 focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-32">
+      <ui-game-card
+        [game]="winner"
+        [priority]="true"
+        [showEntryStatus]="false"
+        readonlyMode />
     </a>
     }
     <h2

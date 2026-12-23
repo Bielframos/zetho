@@ -167,6 +167,20 @@ describe('Clube do Jogo', () => {
     });
     expect(el.textContent).toContain('Não houve sugestões para janeiro');
     expect(el.textContent).not.toContain('Estreia');
+    expect(el.querySelector('ui-game-card')).toBeNull();
+  });
+
+  it('mostra a capa do próximo jogo no resultado sem substituir o atual', async () => {
+    const winner = { ...game, coverUrl: '/covers/celeste.webp' };
+    const el = await renderMonth({
+      ...club,
+      game: { ...game, $id: 'g2', name: 'Hades', slug: 'hades' },
+      poll: { ...club.poll, status: 'closed', winner },
+    });
+    const result = el.querySelector('a[href="/clube-do-jogo/votacao"]');
+    expect(result?.querySelector('img')?.getAttribute('src')).toBe(winner.coverUrl);
+    expect(result?.textContent).toContain('Celeste');
+    expect(el.querySelector('h2')?.textContent).toContain('Hades');
   });
 
   it('não repete a estreia em meses futuros sem jogo', async () => {
