@@ -4,6 +4,10 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-23
+
+- Chegou o Clube do Jogo! Entre no desafio do mês, sugira jogos e vote no próximo.
+
 ## [1.43.0] - 2026-12-23
 
 - Acompanhe discussões do Fórum e retome rascunhos de publicações.

@@ -24,6 +24,7 @@ import { UiGameRating } from './modules/game-rating';
 import { UiGameReviews } from './modules/game-reviews';
 import { UiGameNews } from './modules/game-news';
 import { UiGameBriefing } from './modules/game-briefing';
+import { UiGameBackdrop } from '../../../../shared/ui/game-backdrop';
 import { UiLoading } from '../../../../shared/ui/loading';
 import { UiTab, UiTabs, UiTabSwipe } from '../../../../shared/ui/tabs';
 import { UiShareModal } from '../../../share/share-modal';
@@ -47,6 +48,7 @@ type GameTab =
   imports: [
     UiZEntryActions,
     RouterLink,
+    UiGameBackdrop,
     UiGameHeader,
     UiGameBriefing,
     UiGameStats,

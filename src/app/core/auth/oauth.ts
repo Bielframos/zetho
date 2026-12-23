@@ -55,6 +55,7 @@ export interface OAuthFlow {
   provider: OAuthProviderId;
   startedAt: number;
   founder: boolean;
+  club: 'mes' | 'votacao' | null;
   campaign: string | null;
   invite: string | null;
 }
@@ -107,6 +108,7 @@ export function beginOAuthFlow(
   input: {
     provider: OAuthProviderId;
     founder?: boolean;
+    club?: string | null;
     campaign?: string | null;
     invite?: string | null;
   },
@@ -117,6 +119,7 @@ export function beginOAuthFlow(
     provider: input.provider,
     startedAt: now,
     founder: input.founder === true,
+    club: input.club === 'mes' || input.club === 'votacao' ? input.club : null,
     campaign: campaignOrNull(input.campaign),
     invite: inviteOrNull(input.invite),
   };
@@ -149,6 +152,7 @@ export function consumeOAuthFlow(
     provider: stored['provider'],
     startedAt: stored['startedAt'],
     founder: stored['founder'] === true,
+    club: stored['club'] === 'mes' || stored['club'] === 'votacao' ? stored['club'] : null,
     campaign: campaignOrNull(stored['campaign']),
     invite: inviteOrNull(stored['invite']),
   };

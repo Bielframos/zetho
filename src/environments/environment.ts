@@ -3,6 +3,6 @@ import { publicEnvironment } from './environment.generated';
 export const environment = {
   ...publicEnvironment,
   production: true,
-  appVersion: '1.43.0',
+  appVersion: '1.44.0',
   features: { raffles: false },
 };

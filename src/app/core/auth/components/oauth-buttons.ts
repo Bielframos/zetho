@@ -75,6 +75,7 @@ export class OAuthButtons {
     const flow = beginOAuthFlow(safeSessionStorage, {
       provider,
       founder: this.founder(),
+      club: this.route.snapshot.queryParamMap.get('clube'),
       campaign: this.campaign(),
       invite: this.invite(),
     });
@@ -93,6 +94,7 @@ export class OAuthButtons {
       const failure = new URL(this.origin(), environment.appUrl);
       failure.searchParams.set('oauth', 'erro');
       if (flow.campaign) failure.searchParams.set('tema', flow.campaign);
+      if (flow.club) failure.searchParams.set('clube', flow.club);
       if (this.founder()) failure.searchParams.set('founder', '1');
       this.auth.startOAuth(provider, success.toString(), failure.toString());
     } catch {

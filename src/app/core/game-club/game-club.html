@@ -1,0 +1,101 @@
+<section aria-labelledby="club-title" class="mx-auto w-full max-w-5xl text-sm">
+  <header class="flex items-center gap-3 px-4 pt-3 pb-1 sm:py-4">
+    <span
+      class="flex size-10 items-center justify-center border border-gray-6 text-blue-11 sm:size-11">
+      <i aria-hidden="true" class="ph ph-game-controller text-2xl"></i>
+    </span>
+    <h1 id="club-title" class="text-xl tracking-tight sm:text-2xl">
+      Clube do Jogo
+    </h1>
+    <button
+      type="button"
+      class="ui-ghost-btn ml-auto min-h-11 px-0 text-xs sm:px-2 sm:text-sm"
+      aria-label="Como funciona"
+      (click)="helpOpen.set(true)">
+      <i class="ph ph-question" aria-hidden="true"></i
+      ><span class="hidden min-[380px]:inline">Como funciona</span>
+    </button>
+  </header>
+  <nav
+    class="grid grid-cols-2 border-b border-gray-6 text-gray-11"
+    aria-label="Clube do Jogo">
+    <a
+      routerLink="/clube-do-jogo"
+      class="border-b-2 border-transparent py-3 text-center hover:bg-gray-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring aria-[current=page]:border-blue-9 aria-[current=page]:text-gray-12"
+      [attr.aria-current]="!voting ? 'page' : null"
+      >Jogo do mês</a
+    >
+    <a
+      routerLink="/clube-do-jogo/votacao"
+      class="flex items-center justify-center gap-2 border-b-2 border-transparent py-3 hover:bg-gray-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring aria-[current=page]:border-blue-9 aria-[current=page]:text-gray-12"
+      [attr.aria-current]="voting ? 'page' : null">
+      Votação @if (store.club()?.poll?.status === 'open') {
+      <span class="size-2 rounded-full bg-success"
+        ><span class="sr-only">aberta</span></span
+      >
+      }
+    </a>
+  </nav>
+  <p role="status" class="sr-only">{{ store.notice() }}</p>
+  @if (store.loading()) {
+  <ui-loading fallback="Carregando o clube…" />
+  } @else { @if (store.error(); as message) {
+  <div
+    role="alert"
+    class="flex flex-wrap items-center justify-between gap-3 border-b border-danger-line bg-danger-bg p-4 text-danger">
+    {{ message }} @if (!store.club()) {
+    <button type="button" class="ui-secondary-btn" (click)="store.load()">
+      Tentar novamente
+    </button>
+    }
+  </div>
+  } @if (store.club(); as club) { @if (voting) {
+  <app-club-voting [club]="club" />
+  } @else {
+  <app-club-month [club]="club" />
+  } } }
+</section>
+
+<ui-modal
+  class="[&_dialog]:rounded-none"
+  title="Como funciona"
+  [(isOpen)]="helpOpen"
+  [showCloseButton]="true"
+  [showFooter]="false">
+  <ol class="divide-y divide-gray-6">
+    <li class="py-4">
+      <h2 class="mb-1 flex items-center gap-2 font-medium">
+        <i class="ph ph-game-controller text-blue-11" aria-hidden="true"></i
+        >Jogue no seu ritmo
+      </h2>
+      <p class="text-sm leading-6 text-gray-11">
+        Entre no desafio até o fim do mês. Seu perfil aparece em “Quem vai jogar”.
+      </p>
+    </li>
+    <li class="py-4">
+      <h2 class="mb-1 flex items-center gap-2 font-medium">
+        <i class="ph ph-check-square-offset text-blue-11" aria-hidden="true"></i
+        >Escolha o próximo jogo
+      </h2>
+      <p class="text-sm leading-6 text-gray-11">
+        Do dia 15 ao 28, sugira jogos e vote em um deles, mesmo fora do desafio.
+        Para trocar o voto, escolha outro jogo. Para retirar, use a mesma seta.
+      </p>
+    </li>
+    <li class="py-4">
+      <h2 class="mb-1 flex items-center gap-2 font-medium">
+        <i class="ph ph-trophy text-blue-11" aria-hidden="true"></i>Quem vence?
+      </h2>
+      <p class="text-sm leading-6 text-gray-11">
+        O mais votado vira o jogo do próximo mês. Se empatar, vence a sugestão
+        mais antiga. A cada mês, o quadro começa vazio.
+      </p>
+    </li>
+  </ol>
+  <button
+    type="button"
+    class="ui-primary-btn mb-5 min-h-11 w-full"
+    (click)="helpOpen.set(false)">
+    Entendi
+  </button>
+</ui-modal>

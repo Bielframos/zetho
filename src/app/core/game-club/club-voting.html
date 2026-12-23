@@ -1,0 +1,213 @@
+@let vote = poll(); @let open = vote.status === 'open'; @if (vote.status ===
+'upcoming') {
+<div class="space-y-3 p-8 text-center">
+  <i aria-hidden="true" class="ph ph-calendar-dots text-4xl text-gray-11"></i>
+  <h2 class="text-xl">Jogo de {{ target() }}</h2>
+  <p class="text-gray-11">
+    Sugira jogos e vote de {{ day(vote.opensAt, false, true) }} a
+    {{ day(vote.closesAt, true, true) }}.
+  </p>
+  <a routerLink="/clube-do-jogo" class="ui-secondary-btn min-h-11"
+    >Ver jogo do mês</a
+  >
+</div>
+} @else {
+<header class="border-b border-gray-6 p-4 sm:p-6">
+  <p
+    class="flex items-center gap-2 text-xs text-gray-11 sm:text-sm"
+    [class.text-success]="open">
+    @if (open) {
+    <i class="ph ph-clock text-base" aria-hidden="true"></i>Aberta até {{
+    day(vote.closesAt, true, true) }}, às 23h59 (Brasília) } @else {
+    <i class="ph ph-lock-simple text-base" aria-hidden="true"></i>Encerrada em
+    {{ day(vote.closesAt, true, true) }} }
+  </p>
+  @if (open) {
+  <h2 class="mt-2 text-2xl font-medium tracking-tight">
+    O que vamos jogar em {{ target() }}?
+  </h2>
+  <p class="mt-2 max-w-lg leading-6 text-gray-11">
+    Sugira jogos e vote no seu favorito. Você pode trocar ou retirar seu voto.
+  </p>
+  @if (store.viewer()) {
+  <button
+    type="button"
+    class="ui-primary-btn mt-4 min-h-11"
+    [disabled]="!!store.pending()"
+    (click)="openPicker()">
+    @if (store.pending()?.kind === 'suggest') {
+    <ui-loading [inline]="true" size="sm" fallback="Adicionando…" />
+    } @else { <i class="ph ph-plus" aria-hidden="true"></i>Sugerir jogo }
+  </button>
+  } @else {
+  <a
+    class="ui-primary-btn mt-4 min-h-11"
+    routerLink="/entrar"
+    [queryParams]="{clube:'votacao'}"
+    >Entrar para sugerir e votar</a
+  >
+  } } @else {
+  <h2 class="mt-2 text-2xl font-medium tracking-tight">
+    Resultado de {{ target() }}
+  </h2>
+  @if (vote.winner) {
+  <p class="mt-2 text-gray-11">
+    Entre no novo desafio a partir de 1º de {{ target() }}.
+  </p>
+  } }
+</header>
+
+@if (vote.winner; as winner) {
+<div
+  class="flex items-center gap-4 border-b border-gray-6 bg-gray-2 p-4 sm:px-6">
+  @if (winner.coverUrl) {
+  <img
+    class="w-16 shrink-0 object-cover"
+    [src]="winner.coverUrl"
+    alt=""
+    width="64"
+    height="90" />
+  }
+  <div class="min-w-0">
+    <p class="flex items-center gap-2 text-warning">
+      <i class="ph-fill ph-trophy" aria-hidden="true"></i>Jogo escolhido
+    </p>
+    <a
+      class="wrap-anywhere text-2xl font-medium tracking-tight hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+      [routerLink]="['/jogo',winner.slug]"
+      >{{ winner.name }}</a
+    >
+    @if (leader(); as first) {
+    <p class="text-xs text-gray-11">
+      {{ first.votes }} {{ first.votes === 1 ? 'voto' : 'votos' }}{{
+      first.suggestedBy ? ' · Sugestão de @' + first.suggestedBy : '' }}
+    </p>
+    @if (vote.suggestions[1]?.votes === first.votes) {
+    <p class="text-xs text-gray-11">
+      No empate, venceu a sugestão mais antiga.
+    </p>
+    } }
+  </div>
+</div>
+}
+<div
+  class="flex items-center justify-between border-b border-gray-6 p-4 sm:px-6">
+  <h3 class="flex items-center gap-2 text-base font-medium">
+    {{ open ? 'Na fila' : 'Ranking final' }}
+    <span class="bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
+      >{{ vote.suggestions.length }}</span
+    >
+  </h3>
+  <span class="text-xs text-gray-11"
+    >{{ total() }} {{ total() === 1 ? 'voto' : 'votos' }}</span
+  >
+</div>
+<ol class="divide-y divide-gray-6">
+  @for (item of vote.suggestions; track item.game.$id) { @let game = item.game;
+  @let chosen = game.$id === vote.myVoteGameId;
+  <li
+    class="flex items-center gap-3 px-3 py-4 sm:gap-4 sm:px-6"
+    [class.bg-blue-2]="chosen">
+    <span class="w-5 shrink-0 text-center text-gray-11 tabular-nums">
+      @if ($first) {
+      <i class="ph-fill ph-crown-simple text-warning" aria-hidden="true"></i
+      ><span class="sr-only">1º</span> } @else { {{ $index+1 }} }
+    </span>
+    <a
+      class="flex min-w-0 flex-1 items-center gap-3 focus-visible:ring-2 focus-visible:ring-focus-ring sm:gap-4"
+      [routerLink]="['/jogo',game.slug]">
+      @if (game.coverUrl) {
+      <img
+        [src]="game.coverUrl"
+        alt=""
+        width="48"
+        height="68"
+        loading="lazy"
+        class="h-14 w-10 shrink-0 object-cover sm:h-[68px] sm:w-12" />
+      } @else {
+      <span
+        class="background-pattern flex h-14 w-10 shrink-0 items-center justify-center sm:h-[68px] sm:w-12"
+        ><i class="ph ph-game-controller" aria-hidden="true"></i
+      ></span>
+      }
+      <span class="min-w-0 flex-1">
+        <span
+          class="block wrap-anywhere font-medium hover:underline sm:text-base"
+          >{{ game.name }}</span
+        >
+        @if (item.suggestedBy) {
+        <small class="block wrap-anywhere text-xs text-gray-11"
+          >{{ item.suggestedBy === store.viewer()?.gamertag ? 'Sua sugestão' :
+          'Por @' + item.suggestedBy }}</small
+        >
+        }
+        <span class="mt-2 block h-1 bg-gray-4" aria-hidden="true"
+          ><span
+            class="block h-full bg-blue-8"
+            [class.bg-blue-9]="chosen"
+            [style.width.%]="100 * item.votes / (leader().votes || 1)"></span
+        ></span>
+      </span>
+    </a>
+    @if (open && store.viewer()) {
+    <button
+      type="button"
+      [id]="'club-vote-' + game.$id"
+      class="ui-secondary-btn min-h-11 min-w-16 border-gray-6 bg-transparent px-2 tabular-nums aria-pressed:border-blue-8 aria-pressed:bg-blue-3 aria-pressed:text-blue-11 sm:min-w-20"
+      [attr.aria-label]="'Votar em ' + game.name + ', ' + item.votes + (item.votes === 1 ? ' voto' : ' votos')"
+      [attr.aria-pressed]="chosen"
+      [attr.aria-disabled]="!!store.pending()"
+      (click)="toggleVote(game.$id)">
+      @if (savingVote() === game.$id) {
+      <ui-loading [inline]="true" size="sm" /> } @else {
+      <i
+        class="ph-arrow-fat-up"
+        [class]="chosen ? 'ph-fill' : 'ph'"
+        aria-hidden="true"></i
+      >{{ item.votes }} }
+    </button>
+    } @else {
+    <span class="shrink-0 text-xs text-gray-11 tabular-nums"
+      >{{ item.votes }} {{ item.votes === 1 ? 'voto' : 'votos' }}</span
+    >
+    }
+  </li>
+  } @empty {
+  <li class="p-8 text-center text-gray-11">
+    {{ open ? 'A fila está vazia. Qual jogo você sugere?' : 'Ninguém sugeriu um
+    jogo.' }}
+  </li>
+  }
+</ol>
+
+@if (open && store.viewer()) {
+<ui-modal
+  class="[&_dialog]:rounded-none"
+  [(isOpen)]="suggesting"
+  [title]="selection().length ? 'Confirmar sugestão' : 'Sugerir jogo'"
+  [description]="'Votação para o jogo de ' + target()"
+  [showCloseButton]="true"
+  [submitDisabled]="!selection().length || !!store.pending()"
+  [actionLabel]="existing() ? 'Ver na fila' : 'Adicionar à fila'"
+  (submit)="submit()">
+  @if (suggesting()) {
+  <div class="py-4">
+    <ui-combobox
+      class="[&_.rounded-lg]:rounded-none [&_img]:rounded-none"
+      label="Nome do jogo"
+      placeholder="2 caracteres ou mais"
+      listLayout="inline"
+      [minQueryLength]="2"
+      [search]="search"
+      [(selectedOptions)]="selection"
+      [emptyText]="searchError() ? 'A busca falhou. Tente de novo.' : 'Nenhum jogo disponível com esse nome.'" />
+    @if (selection().length) {
+    <p class="mt-3 text-sm text-gray-11">
+      {{ existing() ? 'Esse jogo já está na fila.' : 'Sugerir não conta como
+      voto. Você pode votar depois.' }}
+    </p>
+    }
+  </div>
+  }
+</ui-modal>
+} }

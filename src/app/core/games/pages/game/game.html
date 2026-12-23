@@ -2,29 +2,8 @@
   class="isolate relative mx-auto min-h-dvh w-full max-w-3xl border-gray-6"
   [class.md:border-x]="!authStore.isAuthenticated()"
 >
-  <!-- Hero background -->
-  @if (controller.heroImage()) {
-  <div
-    class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] overflow-hidden md:h-[560px]"
-    aria-hidden="true"
-    animate.enter="enter-animation"
-  >
-    <div
-      class="absolute inset-0"
-      [style.background-image]="'url(' + controller.heroImage()!.url + ')'"
-      style="
-        background-size: cover;
-        background-position: center top;
-        opacity: 0.32;
-        mask-image: linear-gradient(to bottom, black 0%, transparent 78%);
-        -webkit-mask-image: linear-gradient(
-          to bottom,
-          black 0%,
-          transparent 78%
-        );
-      "
-    ></div>
-  </div>
+  @if (controller.heroImage(); as hero) {
+  <ui-game-backdrop [url]="hero.url" />
   }
 
   <div class="relative z-0">
