@@ -69,6 +69,7 @@ describe('Clube do Jogo', () => {
           useValue: {
             user: profile,
             profile,
+            isAuthenticated: () => !!profile(),
             sessionVersion,
             ready: Promise.resolve(),
           },
@@ -122,16 +123,77 @@ describe('Clube do Jogo', () => {
     expect(el.textContent).not.toContain('@null');
   });
 
-  it('mantém a votação disponível e omite inscrições se o mês não tem jogo', async () => {
+  async function renderMonth(data: GameClub) {
     setup(false);
+    request.and.resolveTo(data);
+    requestPublic.and.resolveTo(data);
     const fixture = TestBed.createComponent(GameClubPage);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.textContent).toContain('Ainda não há jogo');
+    return fixture.nativeElement.querySelector('app-club-month') as HTMLElement;
+  }
+
+  it('convida visitantes a escolher o primeiro jogo antes da estreia', async () => {
+    profile.set(null);
+    const el = await renderMonth(club);
+    expect(el.textContent).toContain('Estreia em 1º de janeiro');
+    expect(el.textContent).toContain('28 de dezembro');
+    expect(el.querySelector('a[href="/clube-do-jogo/votacao"]')).toBeTruthy();
+    expect(el.querySelector('a[href*="/entrar"]')).toBeNull();
+    expect(el.querySelector('#club-members')).toBeNull();
+    expect(el.querySelector('ui-game-card')).toBeNull();
+  });
+
+  it('anuncia o vencedor sem abrir a participação antes da virada', async () => {
+    const winner = { ...game, coverUrl: '/covers/celeste.webp' };
+    const el = await renderMonth({
+      ...club,
+      poll: { ...club.poll, status: 'closed', winner },
+    });
+    expect(
+      el.querySelector('a[href="/jogo/celeste"] ui-game-card img')?.getAttribute('src'),
+    ).toBe(winner.coverUrl);
+    expect(el.querySelector('h2')?.textContent).toContain('Celeste');
+    expect(el.textContent).toContain('Ver resultado');
     expect(el.textContent).not.toContain('Participar do desafio');
-    expect(el.textContent).toContain('Vote no jogo de janeiro');
+    expect(el.textContent).not.toContain('Vote até');
+  });
+
+  it('não anuncia uma estreia sem vencedor no fim da votação', async () => {
+    const el = await renderMonth({
+      ...club,
+      poll: { ...club.poll, status: 'closed', suggestions: [] },
+    });
+    expect(el.textContent).toContain('Não houve sugestões para janeiro');
+    expect(el.textContent).not.toContain('Estreia');
+  });
+
+  it('não repete a estreia em meses futuros sem jogo', async () => {
+    const el = await renderMonth({
+      ...club,
+      cycle: '2027-01',
+      startsAt: '2027-01-01T03:00:00Z',
+      endsAt: '2027-02-01T03:00:00Z',
+      poll: {
+        ...club.poll,
+        targetCycle: '2027-02',
+        status: 'upcoming',
+        opensAt: '2027-01-15T03:00:00Z',
+        closesAt: '2027-01-29T03:00:00Z',
+        suggestions: [],
+      },
+    });
+    expect(el.textContent).toContain('Ainda não há jogo para janeiro');
+    expect(el.textContent).toContain('15 de janeiro');
+    expect(el.textContent).not.toContain('Estreia');
+  });
+
+  it('prioriza o desafio ativo mesmo com o quadro vazio', async () => {
+    const el = await renderMonth({ ...club, game });
+    expect(el.textContent).toContain('Participar do desafio');
+    expect(el.querySelector('#club-members')).toBeTruthy();
+    expect(el.querySelector('#club-preview-title')).toBeNull();
   });
 
   it('mostra o vencedor após o fechamento e não mantém ações de votação', async () => {

@@ -4,6 +4,8 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+- Ajude a escolher o primeiro jogo do clube para janeiro. A capa aparece no anúncio assim que o vencedor é definido.
+
 ## [1.44.0] - 2026-12-23
 
 - Chegou o Clube do Jogo! Entre no desafio do mês, sugira jogos e vote no próximo.
