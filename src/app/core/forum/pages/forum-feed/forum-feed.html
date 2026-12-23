@@ -28,15 +28,15 @@
           type="button"
           class="ui-primary-btn shrink-0"
           (click)="toggleComposer()"
-          [attr.aria-expanded]="composerOpen()"
+          [attr.aria-expanded]="canShowComposer()"
         >
           <i
             class="ph"
-            [class.ph-plus]="!composerOpen()"
-            [class.ph-x]="composerOpen()"
+            [class.ph-plus]="!canShowComposer()"
+            [class.ph-x]="canShowComposer()"
             aria-hidden="true"
           ></i>
-          @if (composerOpen()) {
+          @if (canShowComposer()) {
             <span>Fechar</span>
           } @else {
             <span class="hidden sm:inline">Nova publicação</span>
@@ -53,7 +53,7 @@
     </div>
   </header>
 
-  @if (composerOpen() && authStore.isAuthenticated()) {
+  @if (canShowComposer() && authStore.isAuthenticated()) {
     <section
       class="md:border-b-8 border-gray-6 md:px-4 md:py-4"
       aria-label="Criar nova publicação no Fórum"
@@ -66,7 +66,7 @@
         [error]="composerError()"
         [disabled]="!canSubmitPost()"
         (send)="submitPost($event)"
-        (cancel)="composerError.set(''); closeComposer()"
+        (cancel)="closeComposer()"
       >
         <ng-template let-mobile>
           @if (!mobile) {
@@ -79,7 +79,8 @@
             emptyText="Nenhum jogo encontrado."
             [minQueryLength]="2"
             [search]="searchGames"
-            [(selectedOptions)]="selectedPostGames"
+            [selectedOptions]="selectedPostGames()"
+            (selectedOptionsChange)="onPostGameChange($event)"
           />
           <div>
             <label
@@ -98,7 +99,7 @@
               required
               [placeholder]="mobile ? 'Título da discussão' : 'O que você está jogando esta semana?'"
               [ngModel]="postTitle()"
-              (ngModelChange)="postTitle.set($event)"
+              (ngModelChange)="onPostTitleChange($event)"
               [class]="mobile
                 ? 'w-full border-b border-gray-6 bg-transparent py-2 text-base font-medium text-gray-12 outline-none placeholder:text-gray-11 focus:border-blue-9'
                 : 'w-full border border-gray-6 bg-transparent px-3 py-2 text-sm text-gray-12 outline-none placeholder:text-gray-10 focus:ring-2 focus:ring-focus-ring'"
@@ -124,6 +125,16 @@
             />
           </div>
         </ng-template>
+        <button
+          composerTools
+          type="button"
+          class="ui-ghost-btn"
+          data-size="sm"
+          [disabled]="submittingPost()"
+          (click)="discardDraft()"
+        >
+          Descartar
+        </button>
         <app-forum-length-counter
           composerStatus
           [compact]="composer.mobile()"
@@ -194,38 +205,48 @@
   </section>
 
   <!-- Seletores de ordenação (mesmo padrão de tabs do Dashboard) -->
-  <nav
+  <div
     class="grid grid-cols-2 border-b border-gray-6"
-    role="tablist"
+    role="radiogroup"
     aria-label="Ordenar publicações"
   >
-    <button
-      type="button"
-      role="tab"
-      class="cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors"
-      [class.border-blue-9]="sort() === 'recent'"
-      [class.border-transparent]="sort() !== 'recent'"
-      [class.text-gray-12]="sort() === 'recent'"
-      [class.text-gray-11]="sort() !== 'recent'"
-      [attr.aria-selected]="sort() === 'recent'"
-      (click)="setSort('recent')"
-    >
-      Mais recentes
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors"
-      [class.border-blue-9]="sort() === 'top'"
-      [class.border-transparent]="sort() !== 'top'"
-      [class.text-gray-12]="sort() === 'top'"
-      [class.text-gray-11]="sort() !== 'top'"
-      [attr.aria-selected]="sort() === 'top'"
-      (click)="setSort('top')"
-    >
-      Mais votados
-    </button>
-  </nav>
+    <label class="flex">
+      <input
+        type="radio"
+        name="forum-feed-sort"
+        class="peer sr-only"
+        [checked]="sort() === 'recent'"
+        (change)="setSort('recent')"
+      />
+      <span
+        class="cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors w-full text-center peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-focus-ring"
+        [class.border-blue-9]="sort() === 'recent'"
+        [class.border-transparent]="sort() !== 'recent'"
+        [class.text-gray-12]="sort() === 'recent'"
+        [class.text-gray-11]="sort() !== 'recent'"
+      >
+        Mais recentes
+      </span>
+    </label>
+    <label class="flex">
+      <input
+        type="radio"
+        name="forum-feed-sort"
+        class="peer sr-only"
+        [checked]="sort() === 'top'"
+        (change)="setSort('top')"
+      />
+      <span
+        class="cursor-pointer border-b-2 px-4 py-3 text-sm transition-colors w-full text-center peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-focus-ring"
+        [class.border-blue-9]="sort() === 'top'"
+        [class.border-transparent]="sort() !== 'top'"
+        [class.text-gray-12]="sort() === 'top'"
+        [class.text-gray-11]="sort() !== 'top'"
+      >
+        Mais votados
+      </span>
+    </label>
+  </div>
 
   <!-- Estados de carregamento / erro / vazio / listagem -->
   @if (loading()) {
@@ -272,7 +293,7 @@
           Seja a primeira pessoa a iniciar uma discussão na comunidade.
         }
       </p>
-      @if (authStore.isAuthenticated() && !composerOpen()) {
+      @if (authStore.isAuthenticated() && !canShowComposer()) {
         <button
           type="button"
           class="ui-primary-btn mt-4"
@@ -380,9 +401,10 @@
             <div class="flex items-center gap-0.5">
               <button
                 type="button"
-                class="ui-ghost-btn"
+                class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
                 data-size="icon"
                 (click)="votePost(post, 'up')"
+                [attr.aria-pressed]="post.viewerVote === 'up'"
                 [disabled]="votingPostIds().has(post.$id)"
                 aria-label="Votar positivamente"
               >
@@ -396,9 +418,10 @@
               </span>
               <button
                 type="button"
-                class="ui-ghost-btn"
+                class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
                 data-size="icon"
                 (click)="votePost(post, 'down')"
+                [attr.aria-pressed]="post.viewerVote === 'down'"
                 [disabled]="votingPostIds().has(post.$id)"
                 aria-label="Votar negativamente"
               >

@@ -31,6 +31,7 @@ import { UiTextComposer } from '../../../../shared/ui/text-composer/text-compose
 import { RichTextEditorComponent } from '../../../../shared/ui/rich-text-editor/rich-text-editor';
 import { UiSkeleton } from '../../../../shared/ui/skeleton';
 import { RelativeTimePipe } from '../../../../utils/pipes';
+import { safeLocalStorage } from '../../../../utils/platform-storage';
 import { createSsrTaskRunner } from '../../../../utils/ssr-task';
 import { ForumLinks } from '../../forum-links';
 import { ForumMentions } from '../../forum-mentions';
@@ -44,6 +45,12 @@ import {
 import { ForumGameSummary, ForumPostItem, ForumSort } from '../../forum.types';
 
 const PAGE_SIZE = 12;
+
+interface ForumPostDraft {
+  title: string;
+  content: string;
+  game: ForumGameSummary | null;
+}
 
 @Component({
   selector: 'app-forum-feed',
@@ -133,6 +140,24 @@ export class ForumFeedPage implements OnDestroy {
     ]),
   );
 
+  private readonly draftKey = computed(() => {
+    const userId = this.authStore.user()?.$id;
+    const profileId = this.authStore.profile()?.$id;
+    return userId && profileId
+      ? `zetho:forum-post-draft:${this.viewerKey()}`
+      : null;
+  });
+  private readonly draftSession = computed(() =>
+    JSON.stringify([this.draftKey(), this.authStore.sessionVersion()]),
+  );
+  private readonly composerSession = signal<string | null>(null);
+  private destroyed = false;
+
+  readonly canShowComposer = computed(() => {
+    const session = this.draftSession();
+    return this.composerOpen() && this.composerSession() === session;
+  });
+
   readonly postContentCheck = computed(() =>
     checkForumContent(this.postContent(), FORUM_POST_MAX_LENGTH),
   );
@@ -207,9 +232,20 @@ export class ForumFeedPage implements OnDestroy {
     });
 
     effect(() => {
+      const session = this.draftSession();
+      untracked(() => {
+        if (this.composerSession() !== session) {
+          this.composerOpen.set(false);
+          this.composerError.set('');
+          this.submittingPost.set(false);
+          this.clearComposerFields();
+          this.composerSession.set(null);
+        }
+      });
+
       const shouldOpenCreate = this.createParam() === '1';
-      const isAuthed = this.authStore.isAuthenticated();
-      if (shouldOpenCreate && isAuthed) {
+      const canOpen = this.draftKey() !== null;
+      if (shouldOpenCreate && canOpen) {
         untracked(() => {
           this.openComposer();
         });
@@ -218,6 +254,7 @@ export class ForumFeedPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.requestGeneration++;
     this.seo.clearJsonLd('forum-feed');
   }
@@ -238,7 +275,7 @@ export class ForumFeedPage implements OnDestroy {
   }
 
   toggleComposer(): void {
-    if (this.composerOpen()) {
+    if (this.canShowComposer()) {
       this.closeComposer();
     } else {
       this.openComposer();
@@ -246,6 +283,23 @@ export class ForumFeedPage implements OnDestroy {
   }
 
   openComposer(): void {
+    const key = this.draftKey();
+    if (!key || this.canShowComposer()) return;
+
+    const session = this.draftSession();
+    if (this.composerSession() !== session) {
+      this.submittingPost.set(false);
+      this.composerError.set('');
+      this.clearComposerFields();
+      this.composerSession.set(session);
+      const draft = this.readDraft(key);
+      if (draft) {
+        this.postTitle.set(draft.title);
+        this.postContent.set(draft.content);
+        if (draft.game) this.selectComposerGame(draft.game);
+      }
+    }
+
     const active = this.activeGame();
     if (active) this.prefillGame(active);
     this.composerOpen.set(true);
@@ -255,6 +309,10 @@ export class ForumFeedPage implements OnDestroy {
     if (this.selectedPostGames().length || this.postTitle() || this.postContent()) {
       return;
     }
+    this.selectComposerGame(game);
+  }
+
+  private selectComposerGame(game: ForumGameSummary): void {
     this.searchedGamesById.set(game.$id, game);
     this.selectedPostGames.set([
       {
@@ -268,29 +326,141 @@ export class ForumFeedPage implements OnDestroy {
   }
 
   closeComposer(): void {
+    if (this.submittingPost()) return;
+    this.composerError.set('');
     this.composerOpen.set(false);
   }
 
+  discardDraft(): void {
+    if (!this.canEditDraft()) return;
+    const key = this.draftKey();
+    if (key) safeLocalStorage.removeItem(key);
+    this.clearComposerFields();
+    this.closeComposer();
+  }
+
+  onPostTitleChange(title: string): void {
+    if (!this.canEditDraft()) return;
+    this.postTitle.set(title);
+    this.saveDraft();
+  }
+
   onEditorContentChange(html: string): void {
+    if (!this.canEditDraft()) return;
     this.postContent.set(html);
+    this.saveDraft();
+  }
+
+  onPostGameChange(options: UiComboboxOption[]): void {
+    if (!this.canEditDraft()) return;
+    this.selectedPostGames.set(options);
+    this.saveDraft();
+  }
+
+  private canEditDraft(): boolean {
+    return !this.destroyed && this.canShowComposer() && !this.submittingPost();
+  }
+
+  private clearComposerFields(): void {
+    this.selectedPostGames.set([]);
+    this.postTitle.set('');
+    this.postContent.set('');
+  }
+
+  private readDraft(key: string): ForumPostDraft | null {
+    const saved = safeLocalStorage.getItem(key);
+    if (!saved) return null;
+    try {
+      const draft: ForumPostDraft = JSON.parse(saved);
+      if (typeof draft?.title !== 'string' || typeof draft.content !== 'string') {
+        return null;
+      }
+      const game = draft.game;
+      if (
+        game !== null &&
+        (!game ||
+          typeof game.$id !== 'string' ||
+          !game.$id ||
+          typeof game.name !== 'string' ||
+          typeof game.slug !== 'string' ||
+          (game.coverUrl !== null && typeof game.coverUrl !== 'string') ||
+          (game.releaseYear !== null && typeof game.releaseYear !== 'string'))
+      ) {
+        return null;
+      }
+      return draft;
+    } catch {
+      return null;
+    }
+  }
+
+  private composerGame(): ForumGameSummary | null {
+    const selected = this.selectedPostGames()[0];
+    if (!selected) return null;
+    return this.searchedGamesById.get(selected.id) ?? {
+      $id: selected.id,
+      name: selected.label,
+      slug: '',
+      coverUrl: selected.imageUrl ?? null,
+      releaseYear: selected.description ?? null,
+    };
+  }
+
+  private composerDraft(): ForumPostDraft {
+    return {
+      title: this.postTitle(),
+      content: this.postContent(),
+      game: this.composerGame(),
+    };
+  }
+
+  private saveDraft(): void {
+    const key = this.draftKey();
+    if (!key) return;
+    const draft = this.composerDraft();
+    if (draft.title || draft.content || draft.game) {
+      safeLocalStorage.setItem(key, JSON.stringify(draft));
+    } else {
+      safeLocalStorage.removeItem(key);
+    }
   }
 
   async submitPost(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.canSubmitPost()) return;
+    const key = this.draftKey();
+    if (!key || !this.canEditDraft() || !this.canSubmitPost()) return;
 
-    const selectedGame = this.selectedPostGames()[0];
+    const session = this.draftSession();
+    const isCurrentSession = () => !this.destroyed && session === this.draftSession();
+    const draft = this.composerDraft();
+    const submittedDraft = JSON.stringify(draft);
+    const gameSummary = draft.game;
+    const gameId = gameSummary?.$id ?? null;
     const title = this.postTitle().trim();
     const content = this.postContent().trim();
 
     this.composerError.set('');
     this.submittingPost.set(true);
     try {
-      const created = await this.forumService.createPost({
-        gameId: selectedGame?.id ?? null,
-        title,
-        content,
-      });
+      const created = await this.forumService.createPost(
+        { gameId, title, content },
+        isCurrentSession,
+      );
+
+      if (safeLocalStorage.getItem(key) === submittedDraft) {
+        safeLocalStorage.removeItem(key);
+        if (
+          !this.destroyed &&
+          this.draftKey() === key &&
+          !isCurrentSession() &&
+          !this.submittingPost() &&
+          JSON.stringify(this.composerDraft()) === submittedDraft
+        ) {
+          this.clearComposerFields();
+          this.closeComposer();
+        }
+      }
+      if (!isCurrentSession()) return;
 
       void this.zCoinsService
         .applyInput('engaged', created.$id)
@@ -298,16 +468,12 @@ export class ForumFeedPage implements OnDestroy {
 
       const profile = this.authStore.profile();
       const activeGame = this.activeGame();
-      const gameSummary = selectedGame
-        ? this.searchedGamesById.get(selectedGame.id) ??
-          (activeGame?.$id === selectedGame.id ? activeGame : null)
-        : null;
 
       const optimisticPost: ForumPostItem = {
         $id: created.$id,
         $createdAt: created.$createdAt ?? new Date().toISOString(),
         $updatedAt: created.$updatedAt,
-        gameId: selectedGame?.id ?? null,
+        gameId,
         title: created.title ?? title,
         slug: created.slug ?? created.$id,
         content: created.content ?? content,
@@ -330,7 +496,7 @@ export class ForumFeedPage implements OnDestroy {
         game: gameSummary,
       };
 
-      if (!activeGame || activeGame.$id === selectedGame?.id) {
+      if (!activeGame || activeGame.$id === gameId) {
         this.requestGeneration += 1;
         this.loading.set(false);
         this.loadingMore.set(false);
@@ -341,15 +507,14 @@ export class ForumFeedPage implements OnDestroy {
         this.total.update((count) => count + 1);
       }
 
-      this.selectedPostGames.set([]);
-      this.postTitle.set('');
-      this.postContent.set('');
+      this.clearComposerFields();
       this.composerOpen.set(false);
       this.notification.show({
         message: 'Publicação criada no Fórum!',
         type: 'success',
       });
     } catch (error) {
+      if (!isCurrentSession()) return;
       this.composerError.set('Não foi possível publicar a discussão. Tente novamente.');
       this.notification.show({
         message:
@@ -359,7 +524,7 @@ export class ForumFeedPage implements OnDestroy {
         type: 'error',
       });
     } finally {
-      this.submittingPost.set(false);
+      if (isCurrentSession()) this.submittingPost.set(false);
     }
   }
 
@@ -509,6 +674,7 @@ export class ForumFeedPage implements OnDestroy {
       const sort = opts.sort ?? this.sort();
 
       this.loading.set(true);
+      this.loadingMore.set(false);
       this.error.set(false);
       this.loadMoreError.set(false);
 
@@ -532,7 +698,7 @@ export class ForumFeedPage implements OnDestroy {
 
         if (gameSlug) {
           this.activeGame.set(resolvedGame);
-          if (resolvedGame && this.createParam() === '1' && this.composerOpen()) {
+          if (resolvedGame && this.createParam() === '1' && this.canEditDraft()) {
             this.prefillGame(resolvedGame);
           }
         } else if (!activeGameId) {

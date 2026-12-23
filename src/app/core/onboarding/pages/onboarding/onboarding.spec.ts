@@ -56,6 +56,7 @@ describe('OnboardingPage', () => {
           provide: AuthStore,
           useValue: {
             user: signal(null),
+            sessionVersion: signal(0),
             profile: signal({
               $id: 'me-profile',
               fingerprint: 'me',
@@ -115,9 +116,10 @@ describe('OnboardingPage', () => {
     expect(page.results().length).toBe(1);
   });
 
-  it('renders saved statuses on the covers and keeps them reachable by keyboard', () => {
+  it('renders saved statuses on the covers and keeps them reachable by keyboard', async () => {
     const fixture = TestBed.createComponent(OnboardingPage);
-    spyOn(fixture.componentInstance, 'ngOnInit').and.resolveTo();
+    fixture.detectChanges();
+    await fixture.whenStable();
     const wishlisted = {
       ...game,
       zEntry: { status: 'wishlist' },
@@ -152,7 +154,8 @@ describe('OnboardingPage', () => {
 
   it('marks a game with a single tap using the active status', async () => {
     const fixture = TestBed.createComponent(OnboardingPage);
-    spyOn(fixture.componentInstance, 'ngOnInit').and.resolveTo();
+    fixture.detectChanges();
+    await fixture.whenStable();
     const component = fixture.componentInstance;
     component.results.set([game]);
     fixture.detectChanges();

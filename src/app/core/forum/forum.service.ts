@@ -53,6 +53,15 @@ export class ForumService {
     }
   }
 
+  setFollowing(postId: string, following: boolean, isCurrent: () => boolean) {
+    return this.api.request<{ following: boolean }>(
+      `forum/posts/${encodeURIComponent(postId)}/subscription`,
+      following ? 'PUT' : 'DELETE',
+      undefined,
+      isCurrent,
+    );
+  }
+
   async getReplies(
     parentId: string,
     params: { page?: number; pageSize?: number; sort?: ForumSort } = {},
@@ -67,16 +76,20 @@ export class ForumService {
     return this.getWithOptionalAuth<ForumRepliesPageResponse>(path);
   }
 
-  async createPost(input: {
-    gameId?: string | null;
-    title: string;
-    content: string;
-  }): Promise<CommentRow> {
-    return this.api.request<CommentRow>('social/comments', 'POST', {
-      ...(input.gameId ? { gameId: input.gameId } : {}),
-      title: input.title,
-      content: input.content,
-    });
+  async createPost(
+    input: { gameId?: string | null; title: string; content: string },
+    isCurrent: () => boolean,
+  ): Promise<CommentRow> {
+    return this.api.request<CommentRow>(
+      'social/comments',
+      'POST',
+      {
+        ...(input.gameId ? { gameId: input.gameId } : {}),
+        title: input.title,
+        content: input.content,
+      },
+      isCurrent,
+    );
   }
 
   async createReply(input: {
