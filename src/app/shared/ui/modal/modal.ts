@@ -1,3 +1,4 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
   Component,
   contentChild,
@@ -5,6 +6,8 @@ import {
   ElementRef,
   input,
   model,
+  inject,
+  PLATFORM_ID,
   output,
   viewChild,
 } from '@angular/core';
@@ -140,6 +143,8 @@ export class UiModal {
   }
 
   constructor() {
+    // O DOM do SSR não implementa showModal nem close.
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
     effect(() => {
       if (this.isOpen()) this.showModal();
       else this.closeModal();

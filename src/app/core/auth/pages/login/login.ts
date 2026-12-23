@@ -46,7 +46,11 @@ export class LoginPage {
         this.router,
         this.intent,
         this.authStore.profile?.()?.fingerprint,
-        { founder: this.founder, campaign: this.campaignId },
+        {
+          founder: this.founder,
+          campaign: this.campaignId,
+          club: this.route.snapshot.queryParamMap.get('clube'),
+        },
       );
     } catch (e: any) {
       if (e?.code === 'profile_pending')

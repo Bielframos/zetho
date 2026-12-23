@@ -252,6 +252,23 @@ describe('OAuth return page', () => {
     });
   });
 
+  it('returns to the club poll after sign-in, ignoring arbitrary redirect URLs', async () => {
+    const flow = beginOAuthFlow(sessionStorage, {
+      provider: 'google',
+      club: 'votacao',
+    })!;
+    open({
+      userId: 'oauth-user',
+      secret: 's',
+      state: flow.state,
+      clube: 'https://example.org',
+    }, 'signed-in');
+    await settle();
+    expect(navigate).toHaveBeenCalledWith(['/clube-do-jogo/votacao'], {
+      replaceUrl: true,
+    });
+  });
+
   it('sends an existing account to the founder page only through the stored flag', async () => {
     const flow = beginOAuthFlow(sessionStorage, {
       provider: 'discord',

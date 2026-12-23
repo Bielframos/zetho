@@ -53,6 +53,19 @@ export const routes: Routes = [
   },
   ...GAME_ROUTES,
   {
+    path: 'clube-do-jogo',
+    title: 'Clube do Jogo | Zetho',
+    loadComponent: () =>
+      import('./core/game-club/game-club').then((m) => m.GameClubPage),
+  },
+  {
+    path: 'clube-do-jogo/votacao',
+    title: 'Votação · Clube do Jogo | Zetho',
+    data: { voting: true },
+    loadComponent: () =>
+      import('./core/game-club/game-club').then((m) => m.GameClubPage),
+  },
+  {
     path: 'fundadores',
     title: 'Fundadores | Zetho',
     loadComponent: () => import('./core/founders/founders').then((m) => m.FoundersPage),
