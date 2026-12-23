@@ -2,16 +2,19 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
+  untracked,
   inject,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '../auth/auth.store';
-import { safeLocalStorage } from '../../utils/platform-storage';
+import { OnboardingProgressStore } from './onboarding-progress.store';
 
 @Component({
   selector: 'app-onboarding-resume',
   imports: [RouterLink],
+  host: { '(window:focus)': 'refresh()', '(window:online)': 'refresh()' },
   template: `
     @if (hasProgress()) {
       <aside
@@ -34,20 +37,24 @@ import { safeLocalStorage } from '../../utils/platform-storage';
 export class OnboardingResume {
   private auth = inject(AuthStore);
   private rendered = signal(false);
+  private progress = inject(OnboardingProgressStore);
   readonly hasProgress = computed(() => {
     const owner = this.auth.profile()?.fingerprint;
-    if (!this.rendered() || !owner) return false;
-    try {
-      const draft = JSON.parse(
-        safeLocalStorage.getItem(`zetho:onboarding:v2:${owner}`) ?? 'null',
-      );
-      return Array.isArray(draft?.games) && [1, 2, 3, 4].includes(draft?.step);
-    } catch {
-      return false;
-    }
+    return !!(this.rendered() && owner && this.progress.draft(owner));
   });
 
   constructor() {
     afterNextRender(() => this.rendered.set(true));
+    effect(() => {
+      if (!this.rendered()) return;
+      const owner = this.auth.profile()?.fingerprint;
+      this.auth.user();
+      if (owner) untracked(() => void this.progress.refresh(owner));
+    });
+  }
+
+  refresh() {
+    const owner = this.auth.profile()?.fingerprint;
+    if (owner) void this.progress.refresh(owner);
   }
 }

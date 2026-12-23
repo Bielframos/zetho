@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { AuthStore } from '../auth/auth.store';
 import { InAppNotificationStore } from '../system/notifications/in-app-notification.store';
 import { NotificationStore } from '../system/notifications/notification.store';
@@ -81,6 +81,42 @@ describe('GameplaySessionsService — lista paginada', () => {
       jasmine.objectContaining({ type: 'invites', when: 'upcoming' }),
     );
   });
+
+  it('aguarda a digitação, invalida a página pendente e conserva a busca ao paginar', fakeAsync(() => {
+    let resolveOlderPage!: (value: SessionListPage) => void;
+    getSessionsPage.and.returnValues(
+      Promise.resolve(page(['inicial'], true)),
+      new Promise<SessionListPage>((resolve) => (resolveOlderPage = resolve)),
+      Promise.resolve(page(['resultado'], true)),
+      Promise.resolve(page(['outro-resultado'], false)),
+    );
+
+    void service.loadSessions();
+    flushMicrotasks();
+    void service.loadMore();
+    service.setSearchQuery('ran');
+    tick(200);
+    service.setSearchQuery('ranked');
+    resolveOlderPage(page(['atrasada'], false));
+    flushMicrotasks();
+    expect(service.sessions().map((row) => row.$id)).toEqual(['inicial']);
+    expect(service.loading()).toBeTrue();
+    tick(299);
+    expect(getSessionsPage).toHaveBeenCalledTimes(2);
+    tick(1);
+    expect(getSessionsPage.calls.argsFor(2)[0]).toEqual(
+      jasmine.objectContaining({ search: 'ranked', page: 1 }),
+    );
+    void service.loadMore();
+    flushMicrotasks();
+    expect(getSessionsPage.calls.argsFor(3)[0]).toEqual(
+      jasmine.objectContaining({ search: 'ranked', page: 2 }),
+    );
+    expect(service.sessions().map((row) => row.$id)).toEqual([
+      'resultado', 'outro-resultado',
+    ]);
+    expect(service.loading()).toBeFalse();
+  }));
 
   it('ignora a resposta atrasada de uma aba anterior (A → B → A)', async () => {
     let resolveFirst!: (value: SessionListPage) => void;

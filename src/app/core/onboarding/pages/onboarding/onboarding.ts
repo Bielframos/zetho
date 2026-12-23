@@ -25,15 +25,13 @@ import {
 } from '../../../dashboard/dashboard.service';
 import { NotificationStore } from '../../../system/notifications/notification.store';
 import { GameWithEntry, ZEntryRow } from '../../../../types';
-import { safeLocalStorage } from '../../../../utils/platform-storage';
 import { isQuickEntryAvailable } from '../../../../shared/ui/game-card/game-quick-entry.store';
 import { appwrite } from '../../../../shared/infra/appwrite/appwrite.client';
 import { themeCampaignId } from '../../../themes/theme-campaign-route';
 
-type ShelfStatus = 'completed' | 'playing' | 'wishlist';
+import { OnboardingProgressStore, SHELF_STATUSES, ShelfStatus } from '../../onboarding-progress.store';
 type CoverAction = 'add' | 'change' | 'remove' | 'blocked';
 
-const SHELF_STATUSES: readonly string[] = ['completed', 'playing', 'wishlist'];
 const STATUS_LABELS: Record<string, string> = {
   completed: 'Zerei',
   playing: 'Jogando',
@@ -61,7 +59,14 @@ export class OnboardingPage implements OnInit, OnDestroy {
   private notification = inject(NotificationStore);
   private heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly owner = this.authStore.profile()?.fingerprint ?? '';
-  private readonly storageKey = `zetho:onboarding:v2:${this.owner}`;
+  private progress = inject(OnboardingProgressStore);
+  private readonly sessionVersion = this.authStore.sessionVersion();
+  private completedRun: string | null = null;
+
+  private sameSession() {
+    return this.authStore.sessionVersion() === this.sessionVersion &&
+      this.authStore.profile()?.fingerprint === this.owner;
+  }
   private destroyed = false;
   private searchVersion = 0;
   private suggestionsVersion = 0;
@@ -119,43 +124,24 @@ export class OnboardingPage implements OnInit, OnDestroy {
   }
 
   private persist() {
-    if (!this.owner || this.destroyed) return;
-    // Store only the resume context. Entries and ratings are reloaded from the server.
-    const games = this.markedList().map((g) => ({
-      $id: g.$id,
-      name: g.name,
-      coverUrl: g.coverUrl,
-      slug: g.slug,
-      releaseDate: g.releaseDate,
-      releaseYear: g.releaseYear,
-    }));
-    safeLocalStorage.setItem(
-      this.storageKey,
-      JSON.stringify({ step: this.step(), games, status: this.activeStatus() }),
-    );
+    if (this.destroyed || !this.sameSession()) return;
+    void this.progress.save(this.owner, {
+      step: this.step(),
+      games: this.markedList(),
+      status: this.activeStatus(),
+    }, this.completedRun);
   }
 
   async restore() {
     this.restoring.set(true);
     this.restoreError.set(false);
     try {
-      const raw = safeLocalStorage.getItem(this.storageKey);
-      if (!raw || !this.owner) return;
-      let draft;
-      try {
-        draft = JSON.parse(raw);
-      } catch {
-        safeLocalStorage.removeItem(this.storageKey);
-        return;
-      }
-      if (!Array.isArray(draft?.games) || ![1, 2, 3, 4].includes(draft?.step)) {
-        safeLocalStorage.removeItem(this.storageKey);
-        return;
-      }
-      const games = draft.games.filter(
-        (g: GameWithEntry) =>
-          typeof g?.$id === 'string' && typeof g?.name === 'string',
-      ) as GameWithEntry[];
+      await this.progress.refresh(this.owner);
+      if (this.destroyed || !this.sameSession()) return;
+      this.completedRun = this.progress.completedRun(this.owner);
+      const draft = this.progress.draft(this.owner);
+      if (!draft) return;
+      const games = draft.games;
       const restored = await Promise.all(
         games.map(async (game) => {
           const [zEntry, rating] = await Promise.all([
@@ -165,7 +151,7 @@ export class OnboardingPage implements OnInit, OnDestroy {
           return { game: { ...game, zEntry }, rating: rating?.rating ?? 0 };
         }),
       );
-      if (this.destroyed) return;
+      if (this.destroyed || !this.sameSession()) return;
       this.marked.set(
         new Map(
           restored
@@ -177,8 +163,7 @@ export class OnboardingPage implements OnInit, OnDestroy {
         Object.fromEntries(restored.map((r) => [r.game.$id, r.rating])),
       );
       this.step.set(draft.step);
-      if (SHELF_STATUSES.includes(draft.status))
-        this.activeStatus.set(draft.status);
+      this.activeStatus.set(draft.status);
       if (draft.step === 3) void this.loadSuggestions();
     } catch {
       this.restoreError.set(true);
@@ -457,7 +442,7 @@ export class OnboardingPage implements OnInit, OnDestroy {
   }
 
   async leave(complete = false) {
-    if (this.busy()) return;
+    if (this.busy() || !this.sameSession()) return;
     if (!complete && !this.restoreError()) this.persist();
     const profile = this.authStore.profile();
     const first = this.markedList()[0];
@@ -472,7 +457,8 @@ export class OnboardingPage implements OnInit, OnDestroy {
             queryParams: { t: first.zEntry?.status },
           })
         : await this.router.navigate(['/buscar']);
-    if (navigated && complete) safeLocalStorage.removeItem(this.storageKey);
+    if (navigated && complete && this.sameSession())
+      await this.progress.save(this.owner, null, this.completedRun);
     else if (!navigated)
       this.notification.show({
         message: 'Não foi possível abrir a página. Tente novamente.',

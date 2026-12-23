@@ -29,6 +29,8 @@ export class AuthStore {
   private userProfileService = inject(UserProfileService);
 
   private userSignal = signal<Models.User<Models.Preferences> | null>(null);
+  private sessionVersionSignal = signal(0);
+  readonly sessionVersion = this.sessionVersionSignal.asReadonly();
   private profileSignal = signal<UserProfileRow | null>(null);
   /** Conta autenticada no Appwrite que ainda não escolheu a gamertag. */
   private pendingUserSignal = signal<Models.User<Models.Preferences> | null>(
@@ -404,6 +406,7 @@ export class AuthStore {
    * Método de logout para encerrar a sessão do usuário
    */
   async logout() {
+    this.sessionVersionSignal.update((version) => version + 1);
     this.contentIntent.clear();
     clearPendingOAuthProfile(safeSessionStorage);
     try {
@@ -614,6 +617,7 @@ export class AuthStore {
    * Método para limpar o estado de autenticação
    */
   clear() {
+    this.sessionVersionSignal.update((version) => version + 1);
     if (this.contentIntent.read()?.owner) this.contentIntent.clear();
     this.userSignal.set(null);
     this.profileSignal.set(null);

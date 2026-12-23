@@ -41,6 +41,22 @@
               </a>
             }
           </div>
+          @if (authStore.isAuthenticated() && following() !== null) {
+            <button
+              type="button"
+              class="ui-secondary-btn"
+              data-size="sm"
+              [disabled]="savingFollow()"
+              (click)="toggleFollowing()"
+            >
+              @if (savingFollow()) {
+                <ui-loading [inline]="true" size="sm" />
+              } @else {
+                <i [class]="following() ? 'ph-fill ph-bell' : 'ph ph-bell'" aria-hidden="true"></i>
+              }
+              {{ following() ? 'Parar de acompanhar' : 'Acompanhar discussão' }}
+            </button>
+          }
         </div>
 
         <!-- Autor e data -->
@@ -208,9 +224,10 @@
           <div class="flex items-center gap-1">
             <button
               type="button"
-              class="ui-ghost-btn"
+              class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
               data-size="icon"
               (click)="voteItem(rootPost, 'up')"
+              [attr.aria-pressed]="rootPost.viewerVote === 'up'"
               [disabled]="votingIds().has(rootPost.$id)"
               aria-label="Votar positivamente"
             >
@@ -224,9 +241,10 @@
             </span>
             <button
               type="button"
-              class="ui-ghost-btn"
+              class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
               data-size="icon"
               (click)="voteItem(rootPost, 'down')"
+              [attr.aria-pressed]="rootPost.viewerVote === 'down'"
               [disabled]="votingIds().has(rootPost.$id)"
               aria-label="Votar negativamente"
             >
@@ -324,35 +342,45 @@
 
           <div
             class="flex items-center"
-            role="tablist"
+            role="radiogroup"
             aria-label="Ordenar respostas"
           >
-            <button
-              type="button"
-              role="tab"
-              class="-mb-px cursor-pointer border-b-2 px-4 py-3.5 text-sm transition-colors"
-              [class.border-blue-9]="replySort() === 'recent'"
-              [class.border-transparent]="replySort() !== 'recent'"
-              [class.text-gray-12]="replySort() === 'recent'"
-              [class.text-gray-11]="replySort() !== 'recent'"
-              [attr.aria-selected]="replySort() === 'recent'"
-              (click)="setReplySort('recent')"
-            >
-              Mais recentes
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="-mb-px cursor-pointer border-b-2 px-4 py-3.5 text-sm transition-colors"
-              [class.border-blue-9]="replySort() === 'top'"
-              [class.border-transparent]="replySort() !== 'top'"
-              [class.text-gray-12]="replySort() === 'top'"
-              [class.text-gray-11]="replySort() !== 'top'"
-              [attr.aria-selected]="replySort() === 'top'"
-              (click)="setReplySort('top')"
-            >
-              Mais votados
-            </button>
+            <label class="flex">
+              <input
+                type="radio"
+                name="forum-post-sort"
+                class="peer sr-only"
+                [checked]="replySort() === 'recent'"
+                (change)="setReplySort('recent')"
+              />
+              <span
+                class="-mb-px cursor-pointer border-b-2 px-4 py-3.5 text-sm transition-colors w-full text-center peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-focus-ring"
+                [class.border-blue-9]="replySort() === 'recent'"
+                [class.border-transparent]="replySort() !== 'recent'"
+                [class.text-gray-12]="replySort() === 'recent'"
+                [class.text-gray-11]="replySort() !== 'recent'"
+              >
+                Mais recentes
+              </span>
+            </label>
+            <label class="flex">
+              <input
+                type="radio"
+                name="forum-post-sort"
+                class="peer sr-only"
+                [checked]="replySort() === 'top'"
+                (change)="setReplySort('top')"
+              />
+              <span
+                class="-mb-px cursor-pointer border-b-2 px-4 py-3.5 text-sm transition-colors w-full text-center peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-focus-ring"
+                [class.border-blue-9]="replySort() === 'top'"
+                [class.border-transparent]="replySort() !== 'top'"
+                [class.text-gray-12]="replySort() === 'top'"
+                [class.text-gray-11]="replySort() !== 'top'"
+              >
+                Mais votados
+              </span>
+            </label>
           </div>
         </div>
 
@@ -477,11 +505,12 @@
         <div class="mt-2 flex flex-wrap items-center gap-1 text-xs text-gray-11">
           <button
             type="button"
-            class="ui-ghost-btn"
+            class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
             data-size="icon"
             (click)="voteItem(comment, 'up')"
+            [attr.aria-pressed]="comment.viewerVote === 'up'"
             [disabled]="votingIds().has(comment.$id)"
-            aria-label="Upvote"
+            aria-label="Votar positivamente"
           >
             <i
               class="ph ph-arrow-up"
@@ -493,11 +522,12 @@
           </span>
           <button
             type="button"
-            class="ui-ghost-btn"
+            class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
             data-size="icon"
             (click)="voteItem(comment, 'down')"
+            [attr.aria-pressed]="comment.viewerVote === 'down'"
             [disabled]="votingIds().has(comment.$id)"
-            aria-label="Downvote"
+            aria-label="Votar negativamente"
           >
             <i
               class="ph ph-arrow-down"

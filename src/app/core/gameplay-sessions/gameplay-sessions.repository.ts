@@ -86,6 +86,7 @@ export class GameplaySessionsRepository {
     page: number;
     limit: number;
     gameId?: string;
+    search?: string;
   }): Promise<SessionListPage> {
     const query = new URLSearchParams({
       type: params.type,
@@ -94,14 +95,27 @@ export class GameplaySessionsRepository {
       limit: String(params.limit),
     });
     if (params.gameId) query.set('gameId', params.gameId);
+    if (params.search) query.set('search', params.search);
     const response = await this.fetchApi<{
       rows?: GameplaySession[];
       total?: number;
       hasMore?: boolean;
+      appliedSearch?: string;
     }>(`api/gameplay-sessions?${query.toString()}`);
     const rows = response.rows ?? [];
+    // Versões anteriores da API ignoram o parâmetro de busca.
+    const legacySearch =
+      params.search && response.appliedSearch !== params.search
+        ? params.search.toLowerCase()
+        : '';
     return {
-      rows,
+      rows: legacySearch
+        ? rows.filter(
+            (row) =>
+              row.title.toLowerCase().includes(legacySearch) ||
+              row.gameName.toLowerCase().includes(legacySearch),
+          )
+        : rows,
       total: response.total ?? rows.length,
       hasMore: response.hasMore ?? rows.length >= params.limit,
     };

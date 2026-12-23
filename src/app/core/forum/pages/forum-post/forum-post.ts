@@ -1,10 +1,12 @@
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
   effect,
   inject,
+  Injector,
   OnDestroy,
   PLATFORM_ID,
   RESPONSE_INIT,
@@ -91,11 +93,13 @@ export class ForumPostPage implements OnDestroy {
   private readonly response = inject(RESPONSE_INIT, { optional: true });
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly runAsSsrTask = createSsrTaskRunner();
   readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private requestGeneration = 0;
+  private followRequest: { viewer: string; settled: Promise<unknown> } | null = null;
   private loadedPostKey: string | null = null;
   private scrollFrameId: number | null = null;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -103,6 +107,8 @@ export class ForumPostPage implements OnDestroy {
   readonly post = signal<ForumPostItem | null>(null);
   readonly loading = signal(true);
   readonly error = signal(false);
+  readonly following = signal<boolean | null>(null);
+  readonly savingFollow = signal(false);
 
   readonly replies = signal<ForumReplyItem[]>([]);
   readonly repliesPage = signal(1);
@@ -225,6 +231,37 @@ export class ForumPostPage implements OnDestroy {
     const profileId = this.authStore.profile()?.$id;
     if (!profileId) return false;
     return item.author?.$id === profileId || this.authStore.isAdmin();
+  }
+
+  async toggleFollowing(): Promise<void> {
+    const post = this.post();
+    const following = this.following();
+    if (!post || following === null || this.savingFollow()) return;
+    const generation = this.requestGeneration;
+    const viewer = this.viewerKey();
+    const slug = this.slug();
+    const isCurrent = () =>
+      generation === this.requestGeneration &&
+      this.viewerKey() === viewer &&
+      this.slug() === slug;
+
+    this.savingFollow.set(true);
+    try {
+      const request = this.forumService.setFollowing(post.$id, !following, isCurrent);
+      this.followRequest = { viewer, settled: request.catch(() => undefined) };
+      const result = await request;
+      if (isCurrent()) this.following.set(result.following);
+    } catch {
+      if (isCurrent()) {
+        this.notification.show({
+          message: 'Não foi possível atualizar o acompanhamento da discussão.',
+          type: 'error',
+        });
+      }
+    } finally {
+      this.followRequest = null;
+      this.savingFollow.set(false);
+    }
   }
 
   setReplySort(sort: ForumSort): void {
@@ -697,13 +734,20 @@ export class ForumPostPage implements OnDestroy {
   ): Promise<void> {
     return this.runAsSsrTask(async () => {
       const generation = ++this.requestGeneration;
+      const restoreSortFocus =
+        this.isBrowser &&
+        this.document.activeElement?.getAttribute('name') === 'forum-post-sort';
       this.loading.set(true);
       this.error.set(false);
       this.post.set(null);
+      this.following.set(null);
       this.replies.set([]);
       this.seo.clearJsonLd('forum-post');
 
       try {
+        // Uma nova leitura do tópico deve observar a alteração em andamento.
+        if (this.followRequest?.viewer === viewer) await this.followRequest.settled;
+        if (generation !== this.requestGeneration) return;
         const detail = await this.forumService.getPostBySlugOrId(slugOrId, {
           commentId,
           sort,
@@ -732,6 +776,7 @@ export class ForumPostPage implements OnDestroy {
         this.loadedPostKey = `${detail.post.$id}:${sort}:${viewer}:${resolvedCommentId ?? ''}`;
 
         this.post.set(detail.post);
+        this.following.set(detail.following ?? null);
         this.replies.set(detail.replies.items);
         this.repliesPage.set(detail.replies.page);
         this.repliesTotal.set(detail.replies.total);
@@ -814,6 +859,18 @@ export class ForumPostPage implements OnDestroy {
       } finally {
         if (generation === this.requestGeneration) {
           this.loading.set(false);
+          // O estado de carregamento retira o grupo de ordenação do DOM.
+          if (restoreSortFocus) {
+            afterNextRender(() => {
+              if (
+                generation !== this.requestGeneration ||
+                this.document.activeElement !== this.document.body
+              ) return;
+              this.document
+                .querySelector<HTMLInputElement>('input[name="forum-post-sort"]:checked')
+                ?.focus();
+            }, { injector: this.injector });
+          }
         }
       }
     });

@@ -168,11 +168,28 @@ describe('ForumService', () => {
 
   it('omits the game for general posts and their replies', async () => {
     const content = '<p>Hades</p>';
-    await service.createPost({ title: 'Jogos da semana', content });
+    const isCurrent = () => true;
+    await service.createPost({ title: 'Jogos da semana', content }, isCurrent);
     await service.createReply({ parentId: 'post', gameId: null, content });
     expect(apiSpy.request.calls.allArgs()).toEqual([
-      ['social/comments', 'POST', { title: 'Jogos da semana', content }],
+      ['social/comments', 'POST', { title: 'Jogos da semana', content }, isCurrent],
       ['social/comments', 'POST', { parentId: 'post', content }],
+    ]);
+  });
+
+  it('follows and unfollows by post ID using the current session', async () => {
+    const isCurrent = () => true;
+    apiSpy.request.and.resolveTo({ following: true });
+    await expectAsync(service.setFollowing('post', true, isCurrent)).toBeResolvedTo({
+      following: true,
+    });
+    apiSpy.request.and.resolveTo({ following: false });
+    await expectAsync(service.setFollowing('post', false, isCurrent)).toBeResolvedTo({
+      following: false,
+    });
+    expect(apiSpy.request.calls.allArgs()).toEqual([
+      ['forum/posts/post/subscription', 'PUT', undefined, isCurrent],
+      ['forum/posts/post/subscription', 'DELETE', undefined, isCurrent],
     ]);
   });
 
@@ -188,16 +205,17 @@ describe('ForumService', () => {
   it('sends createPost, updateComment, deleteComment, and voteComment to social endpoints', async () => {
     apiSpy.request.and.resolveTo({ $id: 'c1' } as any);
 
+    const isCurrent = () => true;
     await service.createPost({
       gameId: 'g1',
       title: 'Título',
       content: '<p>Conteúdo</p>',
-    });
+    }, isCurrent);
     expect(apiSpy.request).toHaveBeenCalledWith('social/comments', 'POST', {
       gameId: 'g1',
       title: 'Título',
       content: '<p>Conteúdo</p>',
-    });
+    }, isCurrent);
 
     await service.updateComment('c1', {
       title: 'Novo título',
@@ -228,7 +246,7 @@ describe('ForumService', () => {
 });
 
 describe('ForumFeedPage', () => {
-  it('loads forum posts, applies SEO, and ignores stale responses on rapid filter change (A -> B -> A)', async () => {
+  async function setup() {
     const queryParams$ = new BehaviorSubject(convertToParamMap({}));
     const user = signal<any>({ $id: 'u1' });
     const profile = signal<any>({
@@ -237,10 +255,7 @@ describe('ForumFeedPage', () => {
       avatarUrl: null,
     });
 
-    let resolveFirstCall!: (value: ForumPostsPageResponse) => void;
-    const firstCallPromise = new Promise<ForumPostsPageResponse>((resolve) => {
-      resolveFirstCall = resolve;
-    });
+    const sessionVersion = signal(0);
 
     const forumServiceSpy = jasmine.createSpyObj<ForumService>('ForumService', [
       'getPosts',
@@ -248,43 +263,39 @@ describe('ForumFeedPage', () => {
       'voteComment',
     ]);
 
-    forumServiceSpy.getPosts.and.callFake((params) => {
-      if (params?.sort === 'top') {
-        return firstCallPromise;
-      }
-      return Promise.resolve({
-        items: [
-          {
-            $id: 'post-recent',
-            $createdAt: '2026-04-01T12:00:00.000Z',
-            gameId: 'g1',
-            title: 'Discussão recente',
-            slug: 'discussao-recente--post-recent',
-            content: '<p>Texto recente</p>',
-            excerpt: 'Texto recente',
-            parentId: null,
-            depth: 0,
-            voteCount: 3,
-            replyCount: 1,
-            viewerVote: null,
-            author: { $id: 'p1', gamertag: 'biel', avatarUrl: null },
-            game: {
-              $id: 'g1',
-              name: 'Elden Ring',
-              slug: 'elden-ring',
-              coverUrl: null,
-              releaseYear: '2022',
-            },
+    const firstPage: ForumPostsPageResponse = {
+      items: [
+        {
+          $id: 'post-recent',
+          $createdAt: '2026-04-01T12:00:00.000Z',
+          gameId: 'g1',
+          title: 'Discussão recente',
+          slug: 'discussao-recente--post-recent',
+          content: '<p>Texto recente</p>',
+          excerpt: 'Texto recente',
+          parentId: null,
+          depth: 0,
+          voteCount: 3,
+          replyCount: 1,
+          viewerVote: null,
+          author: { $id: 'p1', gamertag: 'biel', avatarUrl: null },
+          game: {
+            $id: 'g1',
+            name: 'Elden Ring',
+            slug: 'elden-ring',
+            coverUrl: null,
+            releaseYear: '2022',
           },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 12,
-        totalPages: 1,
-        hasMore: false,
-        game: null,
-      });
-    });
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 12,
+      totalPages: 2,
+      hasMore: true,
+      game: null,
+    };
+    forumServiceSpy.getPosts.and.resolveTo(firstPage);
 
     const seoSpy = jasmine.createSpyObj<SeoService>('SeoService', [
       'apply',
@@ -309,6 +320,7 @@ describe('ForumFeedPage', () => {
           useValue: {
             user,
             profile,
+            sessionVersion,
             isAuthenticated: () => !!user(),
           },
         },
@@ -337,6 +349,19 @@ describe('ForumFeedPage', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
+
+    return { fixture, component, forumServiceSpy, firstPage, seoSpy, user, profile, sessionVersion };
+  }
+
+  it('loads forum posts, applies SEO, and ignores stale responses on rapid sort changes', async () => {
+    const { fixture, component, forumServiceSpy, firstPage, seoSpy } = await setup();
+    let resolveFirstCall!: (value: ForumPostsPageResponse) => void;
+    const firstCallPromise = new Promise<ForumPostsPageResponse>((resolve) => {
+      resolveFirstCall = resolve;
+    });
+    forumServiceSpy.getPosts.and.callFake((params) =>
+      params?.sort === 'top' ? firstCallPromise : Promise.resolve(firstPage),
+    );
 
     expect(component.posts().length).toBe(1);
     expect(component.posts()[0].$id).toBe('post-recent');
@@ -384,6 +409,109 @@ describe('ForumFeedPage', () => {
     await fixture.whenStable();
 
     expect(component.posts().map((p) => p.$id)).toEqual(['post-recent']);
+  });
+
+  it('loads more with the new sort while an old page is still pending', async () => {
+    const { fixture, component, forumServiceSpy, firstPage } = await setup();
+    let completeOldPage!: (page: ForumPostsPageResponse) => void;
+    const oldPage = new Promise<ForumPostsPageResponse>((resolve) => {
+      completeOldPage = resolve;
+    });
+    forumServiceSpy.getPosts.and.callFake((params) => {
+      if (params?.page === 2 && params.sort === 'recent') return oldPage;
+      return Promise.resolve({
+        ...firstPage,
+        page: params?.page ?? 1,
+        items: params?.page === 2 ? [{ ...firstPage.items[0], $id: 'top-page-two' }] : firstPage.items,
+      });
+    });
+
+    const pending = component.loadMore();
+    expect(component.loadingMore()).toBeTrue();
+    component.setSort('top');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.loadingMore()).toBeFalse();
+    await component.loadMore();
+    completeOldPage({ ...firstPage, items: [{ ...firstPage.items[0], $id: 'stale-page-two' }] });
+    await pending;
+    expect(component.page()).toBe(2);
+    expect(component.posts().map((post) => post.$id)).toEqual(['post-recent', 'top-page-two']);
+  });
+
+  it('restores title, HTML and game after recreating the page and clears them on discard', async () => {
+    const { fixture, component } = await setup();
+    component.openComposer();
+    component.onPostTitleChange('Meu rascunho');
+    component.onEditorContentChange('<p><strong>Texto</strong></p>');
+    component.onPostGameChange([{ id: 'g1', label: 'Elden Ring' }]);
+    component.closeComposer();
+    fixture.destroy();
+
+    const restored = TestBed.createComponent(ForumFeedPage);
+    restored.componentInstance.openComposer();
+    expect(restored.componentInstance.postTitle()).toBe('Meu rascunho');
+    expect(restored.componentInstance.postContent()).toBe('<p><strong>Texto</strong></p>');
+    expect(restored.componentInstance.selectedPostGames()[0]?.id).toBe('g1');
+    restored.componentInstance.discardDraft();
+    restored.destroy();
+
+    const empty = TestBed.createComponent(ForumFeedPage);
+    empty.componentInstance.openComposer();
+    expect(empty.componentInstance.postTitle()).toBe('');
+    expect(empty.componentInstance.postContent()).toBe('');
+    expect(empty.componentInstance.selectedPostGames()).toEqual([]);
+  });
+
+  it('preserves drafts on publish failure and isolates pending publishes across accounts', async () => {
+    const { fixture, component, forumServiceSpy, firstPage, user, profile, sessionVersion } = await setup();
+    component.openComposer();
+    component.onPostTitleChange('Discussão da conta A');
+    component.onEditorContentChange('<p>Texto da conta A</p>');
+
+    forumServiceSpy.createPost.and.rejectWith(new Error('Offline'));
+    await component.submitPost(new Event('submit'));
+    expect(component.composerError()).toBeTruthy();
+    expect(component.postTitle()).toBe('Discussão da conta A');
+
+    let completePublish!: (post: Awaited<ReturnType<ForumService['createPost']>>) => void;
+    forumServiceSpy.createPost.and.returnValue(new Promise((resolve) => {
+      completePublish = resolve;
+    }));
+    const pending = component.submitPost(new Event('submit'));
+    user.set({ $id: 'u2' });
+    profile.set({ $id: 'p2' });
+    sessionVersion.update((value) => value + 1);
+    fixture.detectChanges();
+    expect(forumServiceSpy.createPost.calls.mostRecent().args[1]()).toBeFalse();
+    component.openComposer();
+    expect(component.postTitle()).toBe('');
+    component.onPostTitleChange('Rascunho da conta B');
+
+    completePublish({
+      ...firstPage.items[0],
+      $id: 'publicado-pela-conta-a',
+      $updatedAt: '',
+      $permissions: [],
+      $databaseId: '',
+      $tableId: '',
+      $sequence: 0,
+      parentId: undefined,
+      userProfile: profile(),
+    });
+    await pending;
+    expect(component.postTitle()).toBe('Rascunho da conta B');
+    expect(component.posts().some((post) => post.$id === 'publicado-pela-conta-a')).toBeFalse();
+
+    component.discardDraft();
+    user.set({ $id: 'u1' });
+    profile.set({ $id: 'p1' });
+    sessionVersion.update((value) => value + 1);
+    fixture.detectChanges();
+    component.openComposer();
+    expect(component.postTitle()).toBe('');
+    expect(component.postContent()).toBe('');
   });
 });
 
