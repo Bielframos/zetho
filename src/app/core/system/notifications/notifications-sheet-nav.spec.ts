@@ -2,11 +2,16 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthStore } from '../../auth/auth.store';
-import { InAppNotificationStore } from './in-app-notification.store';
+import { InAppNotification, InAppNotificationStore } from './in-app-notification.store';
 import { NotificationsSheetComponent } from './notifications-sheet.component';
 
 describe('Sino na barra inferior (variante nav)', () => {
   const unread = signal(0);
+  const notifications = signal<InAppNotification[]>([]);
+  const markAllAsRead = jasmine.createSpy('markAllAsRead').and.callFake(async () => {
+    notifications.update((items) => items.map((item) => ({ ...item, read: true })));
+    unread.set(0);
+  });
 
   function render(variant: 'nav' | 'menu' = 'nav') {
     TestBed.configureTestingModule({
@@ -18,7 +23,8 @@ describe('Sino na barra inferior (variante nav)', () => {
           provide: InAppNotificationStore,
           useValue: {
             unreadCount: unread,
-            notifications: signal([]),
+            notifications,
+            markAllAsRead,
             loadNotifications: () => Promise.resolve(),
           },
         },
@@ -30,7 +36,10 @@ describe('Sino na barra inferior (variante nav)', () => {
     return fixture;
   }
 
-  beforeEach(() => unread.set(0));
+  beforeEach(() => {
+    unread.set(0);
+    notifications.set([]);
+  });
 
   it('tem área de toque de 44px e rótulo sem contador quando não há não lidas', () => {
     const fixture = render();
@@ -52,5 +61,71 @@ describe('Sino na barra inferior (variante nav)', () => {
   it('a variante do menu continua com o texto visível', () => {
     const fixture = render('menu');
     expect(fixture.nativeElement.querySelector('button').textContent).toContain('Notificações');
+  });
+
+  it('filtra a lista e atualiza o contador e o estado vazio ao marcar todas como lidas', () => {
+    notifications.set([
+      { id: '1', type: 'entry_like', title: 'Curtida', read: false, createdAt: 'Agora' },
+      {
+        id: '2', type: 'session_invite', title: 'Convite da partida',
+        read: true, createdAt: 'Ontem', status: 'pending', sessionId: 'partida',
+      },
+    ]);
+    unread.set(1);
+    const fixture = render();
+    const panel: HTMLElement = fixture.nativeElement.querySelector('dialog');
+    const [all, unreadFilter, invites] =
+      panel.querySelectorAll<HTMLButtonElement>('[aria-label="Filtrar notificações"] button');
+    const titles = () => Array.from(panel.querySelectorAll('article h3'), (title) => title.textContent?.trim());
+
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(titles()).toEqual(['Curtida', 'Convite da partida']);
+
+    invites.click();
+    fixture.detectChanges();
+    expect(invites.getAttribute('aria-pressed')).toBe('true');
+    expect(titles()).toEqual(['Convite da partida']);
+    const actions = panel.querySelectorAll<HTMLButtonElement>('article button');
+    expect(Array.from(actions, (button) => button.getAttribute('aria-label'))).toEqual([
+      'Confirmar convite', 'Recusar convite', 'Ver Jogatina', 'Excluir notificação',
+    ]);
+    expect(Array.from(actions, (button) => button.textContent?.trim())).toEqual([
+      'Confirmar', 'Recusar', '', '',
+    ]);
+    expect(Array.from(panel.querySelectorAll('article footer button'))).toEqual([actions[2], actions[3]]);
+
+    unreadFilter.click();
+    fixture.detectChanges();
+    expect(unreadFilter.textContent?.trim()).toMatch(/Não lidas\s*1/);
+    expect(titles()).toEqual(['Curtida']);
+    const markAll = panel.querySelector<HTMLButtonElement>('[aria-label="Marcar todas como lidas"]')!;
+    markAll.click();
+    fixture.detectChanges();
+    expect(unreadFilter.getAttribute('aria-pressed')).toBe('true');
+    expect(unreadFilter.textContent?.trim()).toBe('Não lidas');
+    expect(titles()).toEqual([]);
+    expect(panel.querySelector('[role="status"]')?.textContent).toContain('Nenhuma notificação não lida');
+    expect(markAll.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('mantém o título completo e converte trechos de comentários em texto legível', () => {
+    const title = 'Bia respondeu a uma discussão com um título muito comprido';
+    notifications.set([{
+      id: '1',
+      type: 'game_comment',
+      title,
+      senderGamertag: 'Bia',
+      message: '<p>Primeiro &amp; segundo</p><p>Mais texto <strong>legível</strong></p><script>ignorar</script>',
+      targetUrl: '/jogo/teste/forum',
+      read: false,
+      createdAt: 'Agora',
+    }]);
+    const fixture = render();
+    const article: HTMLElement = fixture.nativeElement.querySelector('article');
+    expect(article.querySelector('h3')?.textContent?.trim()).toBe(title);
+    expect(article.querySelector('p')?.textContent?.trim()).toBe('Primeiro & segundo\nMais texto legível');
+    expect(article.querySelector('p strong, script')).toBeNull();
+    expect(article.textContent?.match(/Bia/g)?.length).toBe(1);
+    expect(article.querySelector('[aria-label="Ver discussão no Fórum"]')).not.toBeNull();
   });
 });

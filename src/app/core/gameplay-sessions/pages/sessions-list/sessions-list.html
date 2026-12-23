@@ -67,6 +67,7 @@
     ></i>
     <input
       type="search"
+      maxlength="200"
       placeholder="Buscar por jogo ou título"
       [ngModel]="sessionsService.searchQuery()"
       (ngModelChange)="onSearchChange($event)"
@@ -100,10 +101,10 @@
     </div>
     }
   </section>
-  } @else if (sessionsService.filteredSessions().length > 0) {
+  } @else if (sessionsService.sessions().length > 0) {
   <section class="animate-fade-in-slide">
     <div class="flex flex-col divide-y divide-gray-6 border-b border-gray-6">
-      @for (session of sessionsService.filteredSessions(); track session.$id) {
+      @for (session of sessionsService.sessions(); track session.$id) {
       <app-session-card
         [session]="session"
         [currentProfileId]="sessionsService.currentProfileId()"

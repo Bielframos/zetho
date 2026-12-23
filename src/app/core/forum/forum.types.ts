@@ -70,6 +70,7 @@ export interface ForumFocusedThread {
 }
 
 export interface ForumPostDetailResponse {
+  following?: boolean | null;
   post: ForumPostItem;
   replies: ForumRepliesPageResponse;
   focusedThread: ForumFocusedThread | null;

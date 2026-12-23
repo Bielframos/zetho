@@ -24,6 +24,7 @@ const LIST_TYPE_BY_FILTER: Record<SessionFilter, SessionListType> = {
   invites: 'invites',
 };
 const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
 
 @Injectable({ providedIn: 'root' })
 export class GameplaySessionsService {
@@ -52,16 +53,20 @@ export class GameplaySessionsService {
 
   readonly currentProfile = computed(() => this.authStore.profile());
   readonly currentProfileId = computed(() => this.currentProfile()?.$id ?? '');
-  /** A API já filtra por aba e recorte; aqui resta a busca no que foi carregado. */
-  readonly filteredSessions = computed(() => {
-    const query = this.searchQuery().toLowerCase().trim();
-    return this.sessions().filter(
-      (session) =>
-        !query ||
-        session.title.toLowerCase().includes(query) ||
-        session.gameName.toLowerCase().includes(query),
-    );
-  });
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  setSearchQuery(value: string): void {
+    const previous = this.searchQuery().trim();
+    this.searchQuery.set(value);
+    if (previous === value.trim()) return;
+
+    ++this.listGeneration;
+    clearTimeout(this.searchTimer);
+    this.loading.set(true);
+    this.loadingMore.set(false);
+    this.hasMore.set(false);
+    this.searchTimer = setTimeout(() => void this.loadSessions(), SEARCH_DEBOUNCE_MS);
+  }
 
   isActionLoading(key: string): boolean {
     return this.activeActions().has(key);
@@ -69,6 +74,7 @@ export class GameplaySessionsService {
 
   /** Recarrega a primeira página da aba e do recorte atuais. */
   async loadSessions(): Promise<void> {
+    clearTimeout(this.searchTimer);
     const generation = ++this.listGeneration;
     this.loading.set(true);
     this.loadingMore.set(false);
@@ -78,6 +84,7 @@ export class GameplaySessionsService {
         when: this.effectiveTimeframe(),
         page: 1,
         limit: PAGE_SIZE,
+        ...(this.searchQuery().trim() ? { search: this.searchQuery().trim() } : {}),
       });
       if (generation !== this.listGeneration) return;
       this.loadedPages = 1;
@@ -104,6 +111,7 @@ export class GameplaySessionsService {
         when: this.effectiveTimeframe(),
         page: this.loadedPages + 1,
         limit: PAGE_SIZE,
+        ...(this.searchQuery().trim() ? { search: this.searchQuery().trim() } : {}),
       });
       if (generation !== this.listGeneration) return;
       this.loadedPages += 1;
@@ -171,7 +179,7 @@ export class GameplaySessionsService {
       // Nova Jogatina é sempre futura: só entra na lista de próximas.
       this.updateSessionInState(
         created,
-        this.effectiveTimeframe() === 'upcoming',
+        this.effectiveTimeframe() === 'upcoming' && this.matchesNewSession(created),
       );
       const invited = result.invitedCount ?? 0;
       this.toastStore.show({
@@ -357,6 +365,18 @@ export class GameplaySessionsService {
       active ? next.add(key) : next.delete(key);
       return next;
     });
+  }
+
+  private matchesNewSession(session: GameplaySession): boolean {
+    const filter = this.filter();
+    if (filter === 'joined' || filter === 'invites') return false;
+    if (filter === 'public' && session.privacy !== 'public') return false;
+    if (filter === 'private' && session.privacy !== 'closed') return false;
+    const search = this.searchQuery().trim().toLowerCase();
+    return (
+      session.title.toLowerCase().includes(search) ||
+      session.gameName.toLowerCase().includes(search)
+    );
   }
 
   private updateSessionInState(

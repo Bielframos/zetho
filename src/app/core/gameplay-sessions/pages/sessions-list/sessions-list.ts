@@ -85,7 +85,7 @@ export class SessionsListPage implements OnInit {
   }
 
   onSearchChange(value: string) {
-    this.sessionsService.searchQuery.set(value);
+    this.sessionsService.setSearchQuery(value);
   }
 
   openCreateModal() {

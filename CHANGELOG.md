@@ -4,6 +4,14 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-12-23
+
+- Acompanhe discussões do Fórum e retome rascunhos de publicações.
+- Filtre notificações e responda a convites direto na lista.
+- Busque Jogatinas por título ou jogo.
+- Continue os primeiros passos em outro dispositivo.
+- Corrigimos falhas na rolagem do Fórum, no ranking de conexões e no histórico de Jogatinas.
+
 ## [1.42.3] - 2026-12-22
 
 ### Melhorias
