@@ -86,7 +86,7 @@ export class OAuthCallbackPage {
         this.router,
         this.intent,
         this.authStore.profile()?.fingerprint,
-        { founder: flow.founder, campaign: flow.campaign, replaceUrl: true },
+        { founder: flow.founder, campaign: flow.campaign, club: flow.club, replaceUrl: true },
       );
     } catch {
       this.error.set(

@@ -85,6 +85,16 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'sem-conexao', renderMode: RenderMode.Prerender },
 
   // Conteúdo público renderizado no servidor.
+  {
+    path: 'clube-do-jogo',
+    renderMode: RenderMode.Server,
+    headers: { 'Cache-Control': 'no-store' },
+  },
+  {
+    path: 'clube-do-jogo/votacao',
+    renderMode: RenderMode.Server,
+    headers: { 'Cache-Control': 'no-store' },
+  },
   { path: 'fundadores', renderMode: RenderMode.Server, headers: EDGE_CACHE_5_MIN },
   { path: 'temas/:id', renderMode: RenderMode.Server, headers: EDGE_CACHE_5_MIN },
   { path: 'landing', renderMode: RenderMode.Server, headers: EDGE_CACHE_5_MIN },

@@ -1,0 +1,160 @@
+@let current = club(); @let poll = current.poll; @let target =
+month(poll.targetCycle); @if (current.game; as game) {
+<div
+  class="relative isolate flex items-end gap-4 overflow-clip p-4 sm:gap-6 sm:p-6"
+  [class]="game.heroUrl ? 'pt-24 sm:pt-32' : ''">
+  @if (game.heroUrl) {
+  <ui-game-backdrop [url]="game.heroUrl" />
+  } @if (cover(); as card) {
+  <a
+    [routerLink]="['/jogo',game.slug]"
+    class="w-1/4 max-w-32 shrink-0 border-2 border-gray-1 focus-visible:ring-2 focus-visible:ring-focus-ring"
+    [attr.aria-label]="game.name">
+    <ui-game-card
+      [game]="card"
+      [priority]="true"
+      [showEntryStatus]="false"
+      readonlyMode />
+  </a>
+  }
+  <div class="min-w-0">
+    <p class="flex items-center gap-2 text-xs sm:text-sm">
+      <i class="ph ph-calendar-blank text-base" aria-hidden="true"></i>{{
+      month(current.cycle, true) }}
+    </p>
+    <h2
+      class="my-1 wrap-anywhere text-3xl leading-[1.05] font-medium tracking-tight sm:text-5xl">
+      <a
+        [routerLink]="['/jogo',game.slug]"
+        class="hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring"
+        >{{ game.name }}</a
+      >
+    </h2>
+    <p class="wrap-anywhere text-xs text-gray-11 sm:text-sm">
+      {{ metadata() }}
+    </p>
+    @if (store.viewer()) {
+    <button
+      type="button"
+      class="mt-3 min-h-11 px-3 text-xs sm:mt-4 sm:px-4 sm:text-sm"
+      [class.ui-primary-btn]="!current.joined"
+      [class.ui-secondary-btn]="current.joined"
+      [disabled]="!!store.pending()"
+      (click)="current.joined ? leaveOpen.set(true) : store.update({kind:'join'})">
+      @if (store.pending()) {
+      <ui-loading [inline]="true" size="sm" fallback="Salvando…" />
+      } @else if (current.joined) {
+      <i class="ph-fill ph-check-circle text-success" aria-hidden="true"></i
+      >Participando<i class="ph ph-caret-down text-sm" aria-hidden="true"></i>
+      } @else {
+      <i class="ph ph-plus" aria-hidden="true"></i>Participar do desafio }
+    </button>
+    } @else {
+    <a
+      class="ui-primary-btn mt-3 min-h-11 text-xs sm:mt-4 sm:text-sm"
+      routerLink="/entrar"
+      [queryParams]="{clube:'mes'}"
+      >Entrar para participar</a
+    >
+    }
+  </div>
+</div>
+} @else {
+<p class="p-8 text-center text-gray-11">
+  Ainda não há jogo para {{ month(current.cycle) }}.
+</p>
+}
+<a
+  routerLink="/clube-do-jogo/votacao"
+  class="flex items-center gap-3 border-y border-blue-4 bg-blue-2 p-4 text-blue-11 hover:bg-blue-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-6">
+  <i
+    class="ph"
+    [class]="poll.status === 'closed' ? 'ph-trophy' : 'ph-check-square-offset'"
+    aria-hidden="true"></i>
+  <span
+    class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+    @switch (poll.status) { @case('open') { Vote no jogo de {{ target }} }
+    @case('closed') { Ver resultado } @case('upcoming') { Votação para {{
+    target }} } }
+    <small
+      class="wrap-anywhere text-xs text-gray-11 sm:border-l sm:border-blue-6 sm:pl-3">
+      @switch (poll.status) { @case('open') { Até {{ day(poll.closesAt, true,
+      true) }} } @case('closed') { {{ poll.winner?.name ?? 'Sem sugestões' }} }
+      @case('upcoming') { Abre em {{ day(poll.opensAt, false, true) }} } }
+    </small>
+  </span>
+  <i class="ph ph-arrow-right ml-auto" aria-hidden="true"></i>
+</a>
+@if (current.game) {
+<section aria-labelledby="club-members">
+  <div class="flex items-center justify-between p-4 sm:px-6">
+    <h2 id="club-members" class="flex items-center gap-2 text-base font-medium">
+      <i class="ph ph-users-three" aria-hidden="true"></i>Quem vai jogar
+      <span class="bg-blue-3 px-2 py-0.5 text-xs text-blue-11"
+        >{{ current.members.length }}</span
+      >
+    </h2>
+    <span class="text-xs text-gray-11"
+      >Até {{ day(current.endsAt, true) }}</span
+    >
+  </div>
+  @if (current.members.length) {
+  <ul
+    class="grid grid-cols-2 gap-x-1 gap-y-4 px-2 pb-6 min-[380px]:grid-cols-3 sm:grid-cols-4">
+    @for (member of current.members; track member.profileId) { @let mine =
+    member.profileId === store.viewer()?.$id;
+    <li class="min-w-0">
+      <a
+        [routerLink]="['/player',member.gamertag]"
+        class="group flex h-full flex-col items-center gap-1 py-2 text-center hover:bg-gray-3 focus-visible:ring-2 focus-visible:ring-focus-ring">
+        <span
+          class="mb-1 flex size-14 items-center justify-center overflow-hidden rounded-full border border-gray-6 bg-blue-9 text-xl text-on-accent ring-blue-9 ring-offset-2 ring-offset-gray-1 sm:size-16"
+          [class.ring-2]="mine">
+          @if (member.avatarUrl && !failedAvatars().has(member.profileId)) {
+          <img
+            [src]="member.avatarUrl"
+            alt=""
+            loading="lazy"
+            width="64"
+            height="64"
+            class="size-full object-cover"
+            (error)="avatarFailed(member.profileId)" />
+          } @else {
+          <span aria-hidden="true"
+            >{{ member.gamertag.charAt(0).toUpperCase() }}</span
+          >
+          }
+        </span>
+        <span
+          class="w-full wrap-anywhere text-xs font-medium group-hover:text-blue-11 sm:text-sm"
+          [class.text-blue-11]="mine"
+          >{{ member.gamertag }}{{ mine ? ' (você)' : '' }}</span
+        >
+        <time
+          [attr.datetime]="member.joinedAt"
+          class="text-[11px] text-gray-11 sm:text-xs"
+          >Entrou em {{ day(member.joinedAt) }}</time
+        >
+      </a>
+    </li>
+    }
+  </ul>
+  } @else {
+  <p class="p-8 text-center text-gray-11">
+    Ninguém entrou ainda. Topa o desafio?
+  </p>
+  }
+</section>
+}
+<ui-modal
+  class="[&_dialog]:rounded-none"
+  [(isOpen)]="leaveOpen"
+  title="Sair do desafio?"
+  [destructive]="true"
+  actionLabel="Sair do desafio"
+  (submit)="leave()">
+  <p class="py-4 text-sm text-gray-11">
+    Você sai do quadro, mas mantém seu voto e suas sugestões. Pode voltar até
+    {{ day(current.endsAt, true, true) }}.
+  </p>
+</ui-modal>

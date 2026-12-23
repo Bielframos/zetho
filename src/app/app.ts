@@ -199,6 +199,7 @@ export class App {
               { label: 'Z Shop', icon: 'ph-storefront', route: ['/loja'] },
             ]
           : []),
+        { label: 'Clube do Jogo', icon: 'ph-users-three', route: ['/clube-do-jogo'] },
         { label: 'Rankings', icon: 'ph-ranking', route: ['/ranking'] },
         { label: 'Fundadores', icon: 'ph-seal-check', route: ['/fundadores'] },
         ...(this.featureRaffles
