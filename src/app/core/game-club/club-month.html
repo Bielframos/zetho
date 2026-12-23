@@ -59,18 +59,17 @@ month(poll.targetCycle); @if (current.game; as game) {
     }
   </div>
 </div>
-} @else {
-<p class="p-8 text-center text-gray-11">
-  Ainda não há jogo para {{ month(current.cycle) }}.
-</p>
-}
 <a
   routerLink="/clube-do-jogo/votacao"
   class="flex items-center gap-3 border-y border-blue-4 bg-blue-2 p-4 text-blue-11 hover:bg-blue-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-6">
+  @if (winnerCover()?.coverUrl; as coverUrl) {
+  <img [src]="coverUrl" alt="" width="36" height="48" class="h-12 w-9 shrink-0 object-cover" />
+  } @else {
   <i
     class="ph"
     [class]="poll.status === 'closed' ? 'ph-trophy' : 'ph-check-square-offset'"
     aria-hidden="true"></i>
+  }
   <span
     class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
     @switch (poll.status) { @case('open') { Vote no jogo de {{ target }} }
@@ -85,7 +84,6 @@ month(poll.targetCycle); @if (current.game; as game) {
   </span>
   <i class="ph ph-arrow-right ml-auto" aria-hidden="true"></i>
 </a>
-@if (current.game) {
 <section aria-labelledby="club-members">
   <div class="flex items-center justify-between p-4 sm:px-6">
     <h2 id="club-members" class="flex items-center gap-2 text-base font-medium">
@@ -145,7 +143,6 @@ month(poll.targetCycle); @if (current.game; as game) {
   </p>
   }
 </section>
-}
 <ui-modal
   class="[&_dialog]:rounded-none"
   [(isOpen)]="leaveOpen"
@@ -158,3 +155,56 @@ month(poll.targetCycle); @if (current.game; as game) {
     {{ day(current.endsAt, true, true) }}.
   </p>
 </ui-modal>
+} @else {
+<div class="relative isolate min-h-[calc(100dvh-12rem)] overflow-hidden">
+  <div
+    class="absolute inset-x-0 top-0 -z-10 h-[760px] max-h-full"
+    aria-hidden="true">
+    <ui-shader-background />
+  </div>
+  <section
+    class="mx-auto flex w-full max-w-xl flex-col items-center px-5 pt-16 pb-12 text-center sm:px-8 sm:pt-24"
+    aria-labelledby="club-preview-title">
+    <span
+      class="mb-6 inline-flex items-center gap-2 border border-blue-7/50 bg-gray-1/80 px-3 py-1.5 text-xs text-blue-11">
+      <i class="ph ph-calendar-blank" aria-hidden="true"></i>
+      {{ preview().label }}
+    </span>
+    @if (winnerCover(); as winner) {
+    <a
+      [routerLink]="['/jogo',winner.slug]"
+      [attr.aria-label]="winner.name"
+      class="mb-6 block w-24 border border-gray-6 focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-32">
+      <ui-game-card
+        [game]="winner"
+        [priority]="true"
+        [showEntryStatus]="false"
+        readonlyMode />
+    </a>
+    }
+    <h2
+      id="club-preview-title"
+      class="text-4xl leading-tight font-medium tracking-tight text-balance wrap-anywhere sm:text-5xl">
+      {{ preview().title }}
+    </h2>
+    <p class="mt-5 max-w-sm text-sm leading-7 text-balance text-gray-11">
+      {{ preview().description }}
+    </p>
+    <a
+      routerLink="/clube-do-jogo/votacao"
+      class="ui-primary-btn mt-7 min-h-12 w-full max-w-xs justify-center gap-2 focus-visible:ring-2 focus-visible:ring-focus-ring">
+      {{ poll.status === 'closed' ? 'Ver resultado' : 'Ir para a votação' }}
+      <i class="ph ph-arrow-right" aria-hidden="true"></i>
+    </a>
+    @if (poll.status !== 'closed') {
+    <p class="mt-3 text-xs text-gray-11">
+      @if (poll.status === 'open') {
+      Vote até {{ day(poll.closesAt, true, true) }}, às 23h59 (Brasília).
+      } @else {
+      A votação abre em {{ day(poll.opensAt, false, true) }}.
+      }
+    </p>
+    }
+  </section>
+</div>
+}
