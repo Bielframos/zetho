@@ -4,6 +4,10 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+## [1.44.2] - 2026-12-24
+
+- No Fórum, as respostas agora têm contador e ícones para expandir, editar e excluir.
+
 ## [1.44.1] - 2026-12-23
 
 - Ajude a escolher o primeiro jogo do clube para janeiro. A capa aparece no anúncio assim que o vencedor é definido.

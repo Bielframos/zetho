@@ -502,7 +502,12 @@
           ></div>
         }
 
-        <div class="mt-2 flex flex-wrap items-center gap-1 text-xs text-gray-11">
+        @let bucket = nestedBucket(comment.$id);
+        @let replyCount = comment.replyCount || bucket?.items?.length || 0;
+        @let expanded = !!bucket?.items?.length && !bucket?.hidden;
+        @let replyLabel = (expanded ? 'Ocultar ' : 'Ver ') + replyCount + (replyCount === 1 ? ' resposta' : ' respostas');
+
+        <div class="mt-2 flex flex-wrap items-center gap-0.5 text-xs text-gray-11 sm:gap-1">
           <button
             type="button"
             class="ui-ghost-btn aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-current"
@@ -538,7 +543,7 @@
           @if (authStore.isAuthenticated() && (comment.depth || 1) < 3) {
             <button
               type="button"
-              class="ui-action-btn ml-1"
+              class="ui-action-btn sm:ml-1"
               (click)="startReplyTo(comment)"
             >
               <i class="ph ph-arrow-bend-up-left" aria-hidden="true"></i>
@@ -546,21 +551,46 @@
             </button>
           }
 
+          @if (replyCount > 0) {
+            <button
+              type="button"
+              class="ui-action-btn focus:ring-2 focus:ring-focus-ring aria-expanded:bg-blue-3 aria-expanded:text-blue-11"
+              [attr.aria-expanded]="expanded"
+              [attr.aria-label]="bucket?.loading ? 'Carregando respostas' : replyLabel"
+              [title]="replyLabel"
+              [disabled]="bucket?.loading"
+              (click)="toggleOrLoadNestedReplies(comment)"
+            >
+              @if (bucket?.loading) {
+                <ui-loading [inline]="true" size="sm" />
+              } @else {
+                <i class="ph ph-chats-circle" aria-hidden="true"></i>
+              }
+              <span class="tabular-nums">{{ replyCount }}</span>
+            </button>
+          }
+
           @if (canManage(comment)) {
             <button
               type="button"
-              class="ui-action-btn"
+              class="ui-action-btn focus-visible:ring-2 focus-visible:ring-focus-ring"
+              data-size="icon"
+              aria-label="Editar resposta"
+              title="Editar resposta"
               (click)="startEdit(comment)"
             >
-              Editar
+              <i class="ph ph-pencil-simple" aria-hidden="true"></i>
             </button>
             <button
               type="button"
-              class="ui-action-btn text-danger"
+              class="ui-action-btn text-danger focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50"
+              data-size="icon"
+              aria-label="Excluir resposta"
+              title="Excluir resposta"
               [disabled]="deletingIds().has(comment.$id)"
               (click)="deleteItem(comment)"
             >
-              Excluir
+              <i class="ph ph-trash" aria-hidden="true"></i>
             </button>
           } @else {
             <app-report-action
@@ -603,42 +633,26 @@
           </ui-text-composer>
         }
 
-        <!-- Controles e árvore de respostas filhas -->
-        @if ((comment.replyCount || 0) > 0 || nestedBucket(comment.$id)?.items?.length) {
-          <div class="mt-2">
-            <button
-              type="button"
-              class="text-xs font-medium text-blue-11 hover:underline"
-              (click)="toggleOrLoadNestedReplies(comment)"
-            >
-              @if (nestedBucket(comment.$id)?.loading) {
-                Carregando respostas...
-              } @else if (!nestedBucket(comment.$id)?.items?.length) {
-                Ver {{ comment.replyCount }}
-                {{ comment.replyCount === 1 ? 'resposta' : 'respostas' }}
-              } @else if (nestedBucket(comment.$id)?.hidden) {
-                Mostrar respostas ({{ comment.replyCount }})
-              } @else if (nestedBucket(comment.$id)?.hasMore) {
+        @if (bucket && expanded) {
+          <div class="mt-3 flex flex-col gap-4 border-l border-gray-6 pl-4">
+            @for (child of bucket.items; track child.$id) {
+              <ng-container
+                [ngTemplateOutlet]="replyThreadNode"
+                [ngTemplateOutletContext]="{ $implicit: child }"
+              ></ng-container>
+            }
+            @if (bucket.hasMore) {
+              <button
+                type="button"
+                class="self-start text-xs font-medium text-blue-11 hover:underline focus:ring-2 focus:ring-focus-ring"
+                [disabled]="bucket.loading"
+                (click)="loadNestedReplies(comment.$id)"
+              >
+                @if (bucket.loading) {
+                  <ui-loading [inline]="true" size="sm" />
+                }
                 Carregar mais respostas
-              } @else {
-                Ocultar respostas
-              }
-            </button>
-
-            @if (
-              nestedBucket(comment.$id);
-              as bucket
-            ) {
-              @if (!bucket.hidden && bucket.items.length > 0) {
-                <div class="mt-3 flex flex-col gap-4 border-l border-gray-6 pl-4">
-                  @for (child of bucket.items; track child.$id) {
-                    <ng-container
-                      [ngTemplateOutlet]="replyThreadNode"
-                      [ngTemplateOutletContext]="{ $implicit: child }"
-                    ></ng-container>
-                  }
-                </div>
-              }
+              </button>
             }
           </div>
         }

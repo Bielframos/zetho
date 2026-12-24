@@ -275,24 +275,10 @@ export class ForumPostPage implements OnDestroy {
 
   async toggleOrLoadNestedReplies(parent: ForumReplyItem): Promise<void> {
     const bucket = this.nestedBucket(parent.$id);
-    if (bucket && bucket.items.length > 0 && !bucket.hasMore) {
+    if (bucket?.items.length) {
       this.nestedReplies.update((map) => ({
         ...map,
-        [parent.$id]: {
-          ...bucket,
-          hidden: !bucket.hidden,
-        },
-      }));
-      return;
-    }
-
-    if (bucket && bucket.hidden) {
-      this.nestedReplies.update((map) => ({
-        ...map,
-        [parent.$id]: {
-          ...bucket,
-          hidden: false,
-        },
+        [parent.$id]: { ...bucket, hidden: !bucket.hidden },
       }));
       return;
     }
