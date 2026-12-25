@@ -28,6 +28,7 @@ describe('AuthorizeAppPage', () => {
             isAuthenticated: () => authenticated,
             pendingAccount: () => (pending ? {} : null),
             profile: signal({ gamertag: 'ana' }),
+            avatarUrl: () => 'data:,',
           },
         },
       ],
