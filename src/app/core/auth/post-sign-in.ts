@@ -1,9 +1,10 @@
 import { Router } from '@angular/router';
+import { takePendingAuthorizationPath } from '../connected-apps/pending-authorization';
 import { ContentIntentService } from '../acquisition/content-intent.service';
 
 /**
- * Destino depois de entrar. Os destinos do clube, da insígnia e das
- * campanhas são internos. Nunca aceite uma URL vinda de fora.
+ * Destino depois de entrar. Um pedido de conexão de aplicativo vem primeiro.
+ * Todos os destinos são internos. Nunca aceite uma URL vinda de fora.
  */
 export async function navigateAfterSignIn(
   router: Router,
@@ -15,6 +16,11 @@ export async function navigateAfterSignIn(
     options.replaceUrl
       ? router.navigate(commands, { replaceUrl: true })
       : router.navigate(commands);
+  const authorization = takePendingAuthorizationPath();
+  if (authorization)
+    return options.replaceUrl
+      ? router.navigateByUrl(authorization, { replaceUrl: true })
+      : router.navigateByUrl(authorization);
   if (options.founder) return go(['/fundador']);
   if (options.campaign) return go(['/temas', options.campaign]);
   if (options.club === 'mes') return go(['/clube-do-jogo']);

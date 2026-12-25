@@ -235,6 +235,17 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'dashboard', renderMode: RenderMode.Client },
   { path: 'feed', renderMode: RenderMode.Client },
   { path: 'minha-conta', renderMode: RenderMode.Client },
+  {
+    path: 'conectar-aplicativo',
+    renderMode: RenderMode.Client,
+    // Consentimento: nenhum site pode embutir a tela e induzir o clique.
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "frame-ancestors 'none'",
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+    },
+  },
   { path: 'buscar', renderMode: RenderMode.Client },
   { path: 'loja', renderMode: RenderMode.Client },
   { path: 'sessions', renderMode: RenderMode.Client },
