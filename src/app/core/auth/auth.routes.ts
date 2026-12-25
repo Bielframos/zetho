@@ -65,6 +65,12 @@ export const AUTH_ROUTES: Routes = [
     title: 'Zetho | Recuperar senha',
   },
   {
+    path: 'conectar-aplicativo',
+    loadComponent: () =>
+      import('../connected-apps/authorize-app').then((m) => m.AuthorizeAppPage),
+    title: 'Zetho | Conectar aplicativo',
+  },
+  {
     path: 'fundador',
     loadComponent: () => import('./pages/founder/founder').then(m => m.FounderPage),
     title: 'Zetho | Sua insígnia de fundador',

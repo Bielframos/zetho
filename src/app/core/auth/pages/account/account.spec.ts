@@ -11,10 +11,13 @@ import { EmailConfirmationNotice } from '../../components/email-confirmation-not
 import { AuthStore } from '../../auth.store';
 import { AccountPage } from './account';
 import { BlockedProfiles } from './blocked-profiles';
+import { ConnectedApps } from './connected-apps';
 import { ProfileSharing } from './profile-sharing';
 
 @Component({ selector: 'app-notification-preferences', template: 'prefs' })
 class PrefsStub {}
+@Component({ selector: 'app-connected-apps', template: 'apps' })
+class ConnectedAppsStub {}
 @Component({ selector: 'app-blocked-profiles', template: 'blocked' })
 class BlockedStub {}
 @Component({ selector: 'app-profile-sharing', template: 'sharing' })
@@ -77,13 +80,14 @@ describe('Minha conta em abas', () => {
         imports: [
           NotificationPreferencesSection,
           BlockedProfiles,
+          ConnectedApps,
           ProfileSharing,
           AppProfileInviteCard,
           EmailConfirmationNotice,
         ],
       },
       add: {
-        imports: [PrefsStub, BlockedStub, SharingStub, InviteStub, NoticeStub],
+        imports: [PrefsStub, ConnectedAppsStub, BlockedStub, SharingStub, InviteStub, NoticeStub],
       },
     });
     router = TestBed.inject(Router);

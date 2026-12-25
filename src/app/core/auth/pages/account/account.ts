@@ -3,6 +3,7 @@ import { EmailConfirmationNotice } from '../../components/email-confirmation-not
 import { UiFounderBadge } from '../../../../shared/ui/founder-badge';
 import { ProfileSharing } from './profile-sharing';
 import { BlockedProfiles } from './blocked-profiles';
+import { ConnectedApps } from './connected-apps';
 import { NotificationPreferencesSection } from '../../../system/notifications/preferences/notification-preferences';
 import { CommonModule } from '@angular/common';
 import { OnInit } from '@angular/core';
@@ -70,6 +71,7 @@ const ACCOUNT_TABS: UiTab[] = [
     UiFounderBadge,
     ProfileSharing,
     BlockedProfiles,
+    ConnectedApps,
     NotificationPreferencesSection,
     UiInput,
     ReactiveFormsModule,

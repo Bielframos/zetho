@@ -4,6 +4,8 @@ Aqui você encontra as principais novidades e melhorias do Zetho.
 
 ## [Unreleased]
 
+- Agora dá para conectar o Zetho ao ChatGPT, Codex, Claude e Claude Code e consultar seus jogos, diário, listas e reviews por lá. Veja e desconecte os aplicativos em Minha conta, na aba Privacidade.
+
 ## [1.44.2] - 2026-12-24
 
 - No Fórum, as respostas agora têm contador e ícones para expandir, editar e excluir.

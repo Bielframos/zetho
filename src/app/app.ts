@@ -305,6 +305,7 @@ export class App {
       '/registrar',
       '/entrar/oauth',
       '/entrar/gamertag',
+      '/conectar-aplicativo',
     ].includes(this.currentPath());
   }
 
@@ -327,6 +328,7 @@ export class App {
       '/recuperar-senha',
       '/redefinir-senha',
       '/verificacao',
+      '/conectar-aplicativo',
     ];
     return authRoutes.some((route) => path.startsWith(route));
   }
